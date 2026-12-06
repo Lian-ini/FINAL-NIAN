@@ -1,435 +1,129 @@
-"use client";
+import Image from "next/image";
+import {
+  ArrowRight, BarChart3, Bot, Building2, Check, CheckCircle2, CircleDollarSign,
+  ClipboardCheck, FileCheck2, FileText, Fingerprint, Globe2, HandHeart, Leaf,
+  MapPin, Network, Recycle, ScanSearch, ShieldCheck, Sparkles,
+  Sprout, Target, Trees, Users, WalletCards,
+} from "lucide-react";
+import Header, { Logo } from "./components/header";
 
-import { useState } from "react";
-import { Bricolage_Grotesque, Plus_Jakarta_Sans } from "next/font/google";
-
-const display = Bricolage_Grotesque({ subsets: ["latin"], weight: ["600", "700", "800"] });
-const body = Plus_Jakarta_Sans({ subsets: ["latin"], weight: ["400", "500", "600", "700"] });
-
-const presetProjects = [
-  {
-    id: "mangrove",
-    label: "🌱 Tanam Mangrove",
-    title: "Rehabilitasi Hutan Mangrove Pesisir",
-    place: "Pesisir Banyuasin, Sumsel",
-    budget: "Rp 45.000.000",
-    impact: "2.500 bibit • Serapan ±55 ton CO₂/tahun",
-    sdg: "SDG 13.1 & 14.2",
-    funders: [
-      {
-        name: "PT Samudra Energi",
-        program: "Pesisir Lestari & Blue Carbon",
-        fit: 96,
-        reason: "Prioritas CSR perusahaan berfokus pada rehabilitasi pesisir Sumatera bagian selatan.",
-      },
-      {
-        name: "Bank Nusantara",
-        program: "Hijau Bersama Komunitas",
-        fit: 84,
-        reason: "Mendukung inisiatif kelompok tani/nelayan lokal dengan pelaporan berbasis foto.",
-      },
-    ],
-  },
-  {
-    id: "sampah",
-    label: "♻️ Bank Sampah",
-    title: "Pengelolaan Bank Sampah Mandiri",
-    place: "Kelurahan 16 Ilir, Palembang",
-    budget: "Rp 28.000.000",
-    impact: "1,8 ton plastik terkelola/bulan • 45 KK aktif",
-    sdg: "SDG 12.5 & 13.3",
-    funders: [
-      {
-        name: "PT Kemasan Raya",
-        program: "Sirkular Ekonomi Kampung",
-        fit: 94,
-        reason: "Target Extended Producer Responsibility (EPR) untuk pengumpulan plastik PET perkotaan.",
-      },
-      {
-        name: "Telkom Mitra",
-        program: "Kampung Digital Hijau",
-        fit: 79,
-        reason: "Cocok jika pencatatan setoran sampah nasabah menggunakan aplikasi digital.",
-      },
-    ],
-  },
-  {
-    id: "surya",
-    label: "☀️ Listrik Surya Desa",
-    title: "Instalasi PLTS Komunal Terpadu",
-    place: "Desa Muara Lawai, Lahat",
-    budget: "Rp 75.000.000",
-    impact: "3,2 kWp PLTS Komunal • 30 Rumah & Posyandu",
-    sdg: "SDG 7.1 & 13.2",
-    funders: [
-      {
-        name: "PT Cahaya Tambang",
-        program: "Transisi Energi Desa Ring-1",
-        fit: 95,
-        reason: "Lokasi desa berada dalam radius prioritas program transisi energi bersih perusahaan.",
-      },
-      {
-        name: "Telkom Mitra",
-        program: "Kampung Digital Hijau",
-        fit: 75,
-        reason: "Mendukung penyediaan daya mandiri untuk akses internet balai desa.",
-      },
-    ],
-  },
-];
+const metrics = [
+  ["24+", "Projects Supported", Sprout], ["12", "Communities Connected", Users],
+  ["Rp 2.4B", "Funding Distributed", CircleDollarSign], ["85 ha", "Environmental Impact", Leaf],
+] as const;
 
 const steps = [
-  {
-    num: "01",
-    title: "Ceritakan proyek lapanganmu",
-    text: "Tulis lokasi, masalah lingkungan sekitar, dan kebutuhan dana dengan bahasa sehari-hari. Tidak perlu istilah rumit.",
-  },
-  {
-    num: "02",
-    title: "AI mencocokkan kriteria CSR",
-    text: "EcoGrant AI memetakan fokus ESG perusahaan, radius wilayah operasi, dan target SDGs untuk mencari sponsor paling relevan.",
-  },
-  {
-    num: "03",
-    title: "Draf proposal & audit transparan",
-    text: "Sistem menyusun draf proposal standar korporat secara otomatis lengkap dengan indikator dampak yang siap dikirim.",
-  },
+  ["01", "Discover", "Communities register their initiatives and project proposals.", ScanSearch],
+  ["02", "Assess", "AI assists with preparation, analysis, and document completeness.", ClipboardCheck],
+  ["03", "Match", "Smart matching connects projects with corporate CSR priorities.", Network],
+  ["04", "Monitor", "Track funding, progress, evidence, and reported outcomes.", BarChart3],
+] as const;
+
+const projects = [
+  { image: "/images/mangrove-project.jpg", category: "Blue Carbon", location: "Banyuasin, South Sumatra", title: "Mangrove Restoration", description: "Community-led coastal restoration and mangrove planting.", target: "Rp 480,000,000", icon: Sprout },
+  { image: "/images/waste-project.jpg", category: "Circular Economy", location: "Palembang, South Sumatra", title: "Community Waste Management", description: "Local waste sorting, recycling, and circular economy initiatives.", target: "Rp 275,000,000", icon: Recycle },
+  { image: "/images/forest-project.jpg", category: "Biodiversity", location: "Indonesia", title: "Forest Conservation", description: "Community-based forest protection and biodiversity conservation.", target: "Rp 650,000,000", icon: Trees },
 ];
 
-export default function Home() {
-  const [activeTab, setActiveTab] = useState<string>("preset");
-  const [selectedPresetId, setSelectedPresetId] = useState(presetProjects[0].id);
-  const [selectedFunder, setSelectedFunder] = useState<string | null>(null);
+const aiFeatures = [
+  [Bot, "AI Proposal Assistant", "Turn local knowledge into professional funding proposals."],
+  [Target, "Smart CSR Matching", "Align projects with sustainability goals and focus areas."],
+  [ScanSearch, "Project Intelligence", "Review budgets, risks, and document completeness."],
+  [BarChart3, "Impact Monitoring", "Organize evidence and structure impact reporting."],
+] as const;
 
-  const [customTitle, setCustomTitle] = useState("Sumur Bor Air Bersih Komunal");
-  const [customPlace, setCustomPlace] = useState("Desa Tanjung Seteko, Indralaya");
-  const [customBudget, setCustomBudget] = useState("Rp 35.000.000");
-  const [customImpact, setCustomImpact] = useState("150 Kepala Keluarga • Akses air bersih harian");
-  const [isAnalyzing, setIsAnalyzing] = useState(false);
+function Eyebrow({ children, light = false }: { children: React.ReactNode; light?: boolean }) {
+  return <p className={`mb-4 flex items-center gap-2 text-[11px] font-extrabold uppercase tracking-[.18em] ${light ? "text-[#b9db79]" : "text-[#21845a]"}`}><span className="h-px w-6 bg-current" />{children}</p>;
+}
 
-  let currentProject;
-  if (activeTab === "preset") {
-    const p = presetProjects.find((item) => item.id === selectedPresetId)!;
-    currentProject = {
-      title: p.title,
-      place: p.place,
-      budget: p.budget,
-      impact: p.impact,
-      sdg: p.sdg,
-      funders: p.funders,
-    };
-  } else {
-    currentProject = {
-      title: customTitle || "Proyek Lingkungan Komunitas",
-      place: customPlace || "Lokasi Proyek",
-      budget: customBudget || "Rp 20.000.000",
-      impact: customImpact || "Dampak positif langsung bagi warga",
-      sdg: "SDG 13.3 & 17.16",
-      funders: [
-        {
-          name: "PT Nusantara Lestari",
-          program: "Dana Hibah Hijau Nusantara",
-          fit: 92,
-          reason: "Analisis AI mendeteksi kecocokan tinggi dengan pilar sosial-lingkungan dan wilayah operasional perusahaan.",
-        },
-        {
-          name: "Bank Pembangunan Hijau",
-          program: "CSR Peduli Komunitas Mandiri",
-          fit: 85,
-          reason: "Memenuhi kriteria pemberdayaan masyarakat akar rumput dengan transparansi pelaporan keuangan.",
-        },
-      ],
-    };
-  }
+function SectionTitle({ eyebrow, title, text, center = false, light = false }: { eyebrow: string; title: string; text?: string; center?: boolean; light?: boolean }) {
+  return <div className={center ? "mx-auto max-w-2xl text-center" : "max-w-2xl"}>
+    <Eyebrow light={light}>{eyebrow}</Eyebrow>
+    <h2 className={`text-balance text-[34px] font-bold leading-[1.12] tracking-[-.045em] sm:text-[46px] ${light ? "text-white" : "text-[#18241f]"}`}>{title}</h2>
+    {text && <p className={`mt-5 text-[15px] leading-7 ${light ? "text-white/66" : "text-[#6b776f]"}`}>{text}</p>}
+  </div>;
+}
 
-  const handleRunAIAnalysis = (e: React.FormEvent) => {
-    e.preventDefault();
-    setIsAnalyzing(true);
-    setTimeout(() => {
-      setIsAnalyzing(false);
-    }, 600);
-  };
+function CheckList({ items, light = false }: { items: string[]; light?: boolean }) {
+  return <ul className="mt-7 grid gap-3.5">{items.map((item) => <li key={item} className={`flex items-center gap-3 text-sm font-semibold ${light ? "text-white/85" : "text-[#34483e]"}`}><span className={`grid size-5 shrink-0 place-items-center rounded-full ${light ? "bg-[#b9db79] text-[#123d32]" : "bg-[#dfeec6] text-[#21845a]"}`}><Check className="size-3" strokeWidth={3} /></span>{item}</li>)}</ul>;
+}
 
-  return (
-    <div className={`${body.className} text-slate-100 min-h-screen bg-[#030917]`}>
-      {/* HERO SECTION */}
-      <section className="mx-auto grid max-w-6xl gap-12 px-6 pb-20 pt-10 lg:grid-cols-12 lg:items-center">
-        <div className="lg:col-span-6">
-          <div className="inline-flex items-center gap-2 rounded-full border border-blue-500/30 bg-blue-500/10 px-3.5 py-1.5 text-xs font-semibold text-blue-300">
-            <span className="h-2 w-2 rounded-full bg-blue-400 animate-ping" />
-            <span>AI-Powered Climate Philanthropy • IDN Fest 2026</span>
-          </div>
-
-          <h1 className={`${display.className} mt-5 text-4xl font-extrabold leading-[1.08] tracking-tight text-white sm:text-5xl lg:text-[54px]`}>
-            Dana CSR yang sampai ke{" "}
-            <span className="bg-gradient-to-r from-blue-400 via-cyan-300 to-indigo-300 bg-clip-text text-transparent">
-              kampung penanam mangrove.
-            </span>
-          </h1>
-
-          <p className="mt-6 max-w-xl text-base leading-relaxed text-slate-300 sm:text-lg">
-            EcoGrant AI menjembatani aksi iklim relawan akar rumput dengan program CSR korporat yang memang mencari proyek berdampak nyata secara transparan dan akurat.
-          </p>
-
-          <div className="mt-8 flex flex-wrap items-center gap-4">
-            <a
-              href="#demo-ai"
-              className="rounded-xl bg-gradient-to-r from-blue-500 to-cyan-400 px-6 py-3.5 text-sm font-bold text-slate-950 shadow-lg shadow-blue-500/25 transition hover:from-blue-400 hover:to-cyan-300 active:scale-95"
-            >
-              Coba Simulasi AI
-            </a>
-            <a
-              href="#cara-kerja"
-              className="rounded-xl border border-blue-500/30 bg-blue-950/60 px-5 py-3.5 text-sm font-semibold text-blue-200 transition hover:bg-blue-900/60"
-            >
-              Pelajari Alurnya
-            </a>
-          </div>
-
-          <div className="mt-10 grid grid-cols-3 gap-4 border-t border-blue-900/50 pt-6">
-            <div>
-              <p className={`${display.className} text-2xl font-extrabold text-white`}>94%</p>
-              <p className="text-xs text-slate-400">Akurasi kecocokan ESG</p>
-            </div>
-            <div>
-              <p className={`${display.className} text-2xl font-extrabold text-blue-400`}>5 Menit</p>
-              <p className="text-xs text-slate-400">Susun draf proposal</p>
-            </div>
-            <div>
-              <p className={`${display.className} text-2xl font-extrabold text-cyan-300`}>100%</p>
-              <p className="text-xs text-slate-400">Jejak penyaluran dana</p>
-            </div>
-          </div>
+function DashboardMockup() {
+  return <div className="relative mx-auto w-full max-w-[590px] rounded-[24px] border border-white/12 bg-[#f7f8f2] p-2 shadow-[0_30px_70px_rgba(0,0,0,.28)]">
+    <div className="overflow-hidden rounded-[18px] bg-white">
+      <div className="flex h-12 items-center justify-between border-b border-[#123d32]/8 px-4"><Logo /><div className="flex gap-1.5"><i className="size-2 rounded-full bg-[#dbe3dc]"/><i className="size-2 rounded-full bg-[#dbe3dc]"/><i className="size-2 rounded-full bg-[#b9db79]"/></div></div>
+      <div className="grid min-h-[330px] grid-cols-[64px_1fr] sm:grid-cols-[130px_1fr]">
+        <div className="border-r border-[#123d32]/8 bg-[#f5f7f1] p-3"><div className="mb-5 h-7 rounded-lg bg-[#21845a]" />{[1,2,3,4].map(i => <div key={i} className="mb-3 h-2 rounded-full bg-[#dfe5df]" />)}</div>
+        <div className="p-4 sm:p-6"><div className="flex items-start justify-between"><div><p className="text-[9px] font-bold uppercase tracking-wider text-[#77827a]">Project intelligence</p><h3 className="mt-1 text-sm font-bold text-[#18241f] sm:text-lg">Mangrove Pesisir Lestari</h3></div><span className="rounded-full bg-[#e5f2d0] px-2 py-1 text-[8px] font-bold text-[#21845a]">92% READY</span></div>
+          <div className="mt-5 grid grid-cols-3 gap-2">{[["Documents","18/20"],["Budget","Verified"],["CSR fit","High"]].map(([a,b]) => <div key={a} className="rounded-xl border border-[#123d32]/8 bg-[#fafbf7] p-3"><p className="text-[8px] text-[#77827a]">{a}</p><p className="mt-1 text-[10px] font-extrabold text-[#123d32] sm:text-xs">{b}</p></div>)}</div>
+          <div className="mt-4 rounded-xl border border-[#123d32]/8 p-4"><div className="flex items-center justify-between"><p className="text-[10px] font-bold text-[#34483e]">Funding readiness</p><Sparkles className="size-3 text-[#21845a]" /></div><div className="mt-4 flex h-20 items-end gap-2">{[35,52,43,68,61,82,74,92].map((h,i)=><i key={i} style={{height:`${h}%`}} className="flex-1 rounded-t bg-[#21845a] last:bg-[#b9db79]" />)}</div></div>
+          <div className="mt-4 flex items-center gap-3 rounded-xl bg-[#123d32] p-3 text-white"><span className="grid size-8 place-items-center rounded-lg bg-[#b9db79] text-[#123d32]"><Bot className="size-4" /></span><div><p className="text-[9px] font-bold">AI recommendation</p><p className="mt-0.5 text-[8px] text-white/60">Add coastal risk mitigation evidence.</p></div></div>
         </div>
-
-        {/* Kolom Kanan: Interactive AI Matcher Card + Custom Form */}
-        <div
-          id="demo-ai"
-          className="lg:col-span-6 rounded-3xl border border-blue-500/25 bg-[#06172e]/90 p-6 shadow-2xl shadow-blue-950/80 backdrop-blur-xl sm:p-8"
-        >
-          <div className="flex items-center justify-between border-b border-blue-900/60 pb-4">
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-wider text-blue-400">
-                Live AI Grant Matcher
-              </p>
-              <p className="text-sm text-slate-300 mt-0.5">Pilih mode simulasi pencocokan:</p>
-            </div>
-            <span className="rounded-lg bg-blue-500/15 border border-blue-500/30 px-2.5 py-1 text-xs font-bold text-blue-300">
-              {currentProject.sdg}
-            </span>
-          </div>
-
-          {/* Mode Switcher */}
-          <div className="mt-4 flex gap-2 rounded-xl bg-blue-950/80 p-1 border border-blue-900/60">
-            <button
-              onClick={() => { setActiveTab("preset"); setSelectedFunder(null); }}
-              className={`flex-1 rounded-lg py-2 text-xs font-bold transition cursor-pointer ${
-                activeTab === "preset"
-                  ? "bg-blue-500 text-slate-950 shadow"
-                  : "text-slate-300 hover:text-white"
-              }`}
-            >
-              📂 Studi Kasus Cepat
-            </button>
-            <button
-              onClick={() => { setActiveTab("custom"); setSelectedFunder(null); }}
-              className={`flex-1 rounded-lg py-2 text-xs font-bold transition cursor-pointer ${
-                activeTab === "custom"
-                  ? "bg-blue-500 text-slate-950 shadow"
-                  : "text-slate-300 hover:text-white"
-              }`}
-            >
-              ✍️ Ketik Proyek Sendiri
-            </button>
-          </div>
-
-          {activeTab === "preset" && (
-            <div className="mt-4 flex flex-wrap gap-2">
-              {presetProjects.map((p) => (
-                <button
-                  key={p.id}
-                  onClick={() => { setSelectedPresetId(p.id); setSelectedFunder(null); }}
-                  className={`rounded-xl px-3.5 py-2 text-xs sm:text-sm font-semibold transition cursor-pointer ${
-                    selectedPresetId === p.id
-                      ? "bg-cyan-400 text-slate-950 font-bold shadow-md shadow-cyan-400/20"
-                      : "bg-blue-950/80 text-slate-300 border border-blue-900/60 hover:border-blue-500/40"
-                  }`}
-                >
-                  {p.label}
-                </button>
-              ))}
-            </div>
-          )}
-
-          {activeTab === "custom" && (
-            <form onSubmit={handleRunAIAnalysis} className="mt-4 space-y-3 rounded-2xl bg-[#030d1d] border border-blue-900/60 p-4">
-              <p className="text-xs font-bold text-cyan-300">⚙️ Simulasi Input Proyek Nyata</p>
-              <div>
-                <label className="block text-[11px] font-medium text-slate-400 mb-1">Nama / Judul Proyek</label>
-                <input
-                  type="text"
-                  value={customTitle}
-                  onChange={(e) => setCustomTitle(e.target.value)}
-                  className="w-full rounded-lg border border-blue-900 bg-blue-950/60 px-3 py-1.5 text-xs text-white focus:border-blue-500 focus:outline-none"
-                />
-              </div>
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="block text-[11px] font-medium text-slate-400 mb-1">Lokasi</label>
-                  <input
-                    type="text"
-                    value={customPlace}
-                    onChange={(e) => setCustomPlace(e.target.value)}
-                    className="w-full rounded-lg border border-blue-900 bg-blue-950/60 px-3 py-1.5 text-xs text-white focus:border-blue-500 focus:outline-none"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] font-medium text-slate-400 mb-1">Estimasi Dana</label>
-                  <input
-                    type="text"
-                    value={customBudget}
-                    onChange={(e) => setCustomBudget(e.target.value)}
-                    className="w-full rounded-lg border border-blue-900 bg-blue-950/60 px-3 py-1.5 text-xs text-white focus:border-blue-500 focus:outline-none"
-                  />
-                </div>
-              </div>
-              <div>
-                <label className="block text-[11px] font-medium text-slate-400 mb-1">Target Dampak / Output</label>
-                <input
-                  type="text"
-                  value={customImpact}
-                  onChange={(e) => setCustomImpact(e.target.value)}
-                  className="w-full rounded-lg border border-blue-900 bg-blue-950/60 px-3 py-1.5 text-xs text-white focus:border-blue-500 focus:outline-none"
-                />
-              </div>
-              <button
-                type="submit"
-                disabled={isAnalyzing}
-                className="w-full rounded-lg bg-gradient-to-r from-blue-500 to-cyan-400 py-2 text-xs font-bold text-slate-950 transition hover:opacity-90 cursor-pointer"
-              >
-                {isAnalyzing ? "🤖 AI Sedang Menganalisis Kriteria ESG..." : "✨ Jalankan Pencocokan AI Sekarang"}
-              </button>
-            </form>
-          )}
-
-          <div className="mt-5 rounded-2xl bg-[#030d1d] border border-blue-900/50 p-4">
-            <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <div>
-                <span className="text-[10px] font-bold uppercase text-cyan-400 tracking-wider">Proyek Aktif</span>
-                <h2 className={`${display.className} text-lg font-bold text-white`}>{currentProject.title}</h2>
-              </div>
-              <span className="text-sm font-bold text-cyan-300">{currentProject.budget}</span>
-            </div>
-            <p className="mt-1 text-xs text-slate-300">📍 {currentProject.place}</p>
-            <p className="mt-0.5 text-xs text-blue-300/90">🎯 Target Dampak: {currentProject.impact}</p>
-          </div>
-
-          <ul className="mt-5 space-y-4" aria-live="polite">
-            {currentProject.funders.map((f) => {
-              const isSelected = selectedFunder === f.name;
-              return (
-                <li
-                  key={f.name + f.program}
-                  className="rounded-2xl border border-blue-900/50 bg-blue-950/30 p-4 transition hover:border-blue-500/40"
-                >
-                  <div className="flex items-start justify-between gap-3">
-                    <div>
-                      <p className="font-bold text-white">{f.name}</p>
-                      <p className="text-xs text-blue-300/80">{f.program}</p>
-                    </div>
-                    <div className="text-right">
-                      <span className="inline-block rounded-lg bg-cyan-400/15 border border-cyan-400/30 px-2.5 py-0.5 text-sm font-extrabold text-cyan-300 tabular-nums">
-                        {f.fit}% Match
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="mt-3 h-2 overflow-hidden rounded-full bg-blue-950">
-                    <div
-                      className="h-full rounded-full bg-gradient-to-r from-blue-400 to-cyan-300 transition-all duration-500"
-                      style={{ width: `${f.fit}%` }}
-                    />
-                  </div>
-
-                  <p className="mt-2.5 text-xs leading-relaxed text-slate-300">
-                    <span className="font-semibold text-blue-400">Analisis AI:</span> {f.reason}
-                  </p>
-
-                  <div className="mt-3 flex justify-end">
-                    <button
-                      onClick={() => setSelectedFunder(isSelected ? null : f.name)}
-                      className="text-xs font-semibold text-blue-300 hover:text-cyan-300 transition cursor-pointer"
-                    >
-                      {isSelected ? "Tutup Pratinjau Draf ↑" : "Buat Draf Proposal Otomatis →"}
-                    </button>
-                  </div>
-
-                  {isSelected && (
-                    <div className="mt-3 rounded-xl border border-cyan-300/30 bg-[#020712] p-3.5 text-xs text-slate-300">
-                      <p className="font-bold text-cyan-300 mb-1">📄 Draf Surat Pengantar CSR ({f.name})</p>
-                      <p className="leading-relaxed">
-                        &ldquo;Kepada Tim CSR {f.name}, kami mengajukan kolaborasi program{" "}
-                        <strong className="text-white">{f.program}</strong> untuk inisiatif{" "}
-                        <strong className="text-white">{currentProject.title}</strong> di{" "}
-                        {currentProject.place} senilai {currentProject.budget} dengan proyeksi dampak {currentProject.impact}.&rdquo;
-                      </p>
-                    </div>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-      </section>
-
-      {/* CARA KERJA */}
-      <section id="cara-kerja" className="border-y border-blue-900/40 bg-[#040e1f]/80 py-20">
-        <div className="mx-auto max-w-6xl px-6">
-          <div className="max-w-2xl">
-            <p className="text-xs font-bold uppercase tracking-widest text-blue-400">Alur Kerja Platform</p>
-            <h2 className={`${display.className} mt-2 text-3xl font-extrabold text-white sm:text-4xl`}>
-              Dari ide di lapangan sampai proposal terkirim
-            </h2>
-          </div>
-
-          <div className="mt-12 grid gap-8 md:grid-cols-3">
-            {steps.map((s) => (
-              <div
-                key={s.num}
-                className="rounded-2xl border border-blue-900/50 bg-[#06182e]/70 p-6 transition hover:-translate-y-1 hover:border-blue-500/40"
-              >
-                <span className={`${display.className} text-4xl font-extrabold text-cyan-300`}>
-                  {s.num}
-                </span>
-                <h3 className="mt-4 text-xl font-bold text-white">{s.title}</h3>
-                <p className="mt-2.5 text-sm leading-relaxed text-slate-300">{s.text}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* CALL TO ACTION PENUTUP */}
-      <section id="transparansi" className="mx-auto max-w-6xl px-6 py-20">
-        <div className="relative overflow-hidden rounded-3xl border border-blue-400/30 bg-gradient-to-br from-blue-600 to-cyan-800 p-8 shadow-2xl sm:p-12">
-          <div className="relative z-10 flex flex-col items-start justify-between gap-6 lg:flex-row lg:items-center">
-            <div className="max-w-xl">
-              <h2 className={`${display.className} text-3xl font-extrabold text-white sm:text-4xl`}>
-                Punya proyek iklim di komunitasmu? Mulai dari satu cerita.
-              </h2>
-              <p className="mt-3 text-sm sm:text-base text-blue-50/90">
-                Biarkan AI menerjemahkan aksi nyata di lapangan menjadi proposal berstandar CSR perusahaan.
-              </p>
-            </div>
-            <a
-              href="#demo-ai"
-              className="shrink-0 rounded-xl bg-white px-7 py-4 text-sm font-extrabold text-slate-950 shadow-lg transition hover:bg-cyan-300"
-            >
-              Daftar sebagai Relawan
-            </a>
-          </div>
-        </div>
-      </section>
+      </div>
     </div>
-  );
+  </div>;
+}
+
+export default function Home() {
+  return <main id="top" className="overflow-hidden bg-[#f7f8f2] text-[#18241f]">
+    <Header />
+
+    <section className="relative">
+      <div className="pointer-events-none absolute -left-52 top-0 size-[540px] rounded-full bg-[#b9db79]/15 blur-3xl" />
+      <div className="mx-auto grid max-w-[1240px] gap-12 px-5 pb-20 pt-14 lg:grid-cols-[.92fr_1.08fr] lg:items-center lg:px-8 lg:pb-24 lg:pt-20">
+        <div className="relative z-10">
+          <span className="inline-flex items-center gap-2 rounded-full border border-[#21845a]/15 bg-white px-3 py-2 text-[10px] font-extrabold tracking-[.16em] text-[#21845a] shadow-sm"><Sparkles className="size-3.5" /> AI-POWERED CLIMATE FUNDING</span>
+          <h1 className="mt-6 max-w-[680px] text-balance text-[44px] font-bold leading-[1.03] tracking-[-.058em] text-[#123d32] sm:text-[62px] lg:text-[68px]">Connecting climate action with the funding it deserves.</h1>
+          <p className="mt-6 max-w-xl text-[16px] leading-7 text-[#66736b] sm:text-[17px]">From grassroots environmental initiatives to corporate CSR programs, EcoGrant AI makes climate funding more accessible, transparent, and measurable.</p>
+          <p className="mt-4 text-sm font-bold text-[#123d32]">Dana CSR yang sampai ke kampung penanam mangrove.</p>
+          <div className="mt-8 flex flex-col gap-3 sm:flex-row"><a href="#projects" className="group inline-flex items-center justify-center gap-2 rounded-full bg-[#21845a] px-6 py-3.5 text-sm font-bold text-white shadow-[0_12px_35px_rgba(33,132,90,.25)] transition hover:-translate-y-0.5 hover:bg-[#176d49]">Explore Environmental Projects <ArrowRight className="size-4 transition group-hover:translate-x-1" /></a><a href="#corporates" className="inline-flex items-center justify-center rounded-full border border-[#123d32]/15 bg-white px-6 py-3.5 text-sm font-bold text-[#123d32] transition hover:border-[#21845a] hover:text-[#21845a]">Partner With Us</a></div>
+          <p className="mt-7 flex items-center gap-2 text-xs font-semibold text-[#77827a]"><CheckCircle2 className="size-4 text-[#21845a]" /> Empowering local communities. Enabling corporate impact.</p>
+        </div>
+        <div className="relative min-h-[540px] lg:min-h-[620px]">
+          <div className="absolute inset-0 overflow-hidden rounded-[32px] bg-[#dce7d4]"><Image src="/images/mangrove-hero.jpg" alt="Community members caring for young mangrove plants at a coastal site" fill priority sizes="(max-width: 1024px) 100vw, 54vw" className="object-cover" /><div className="absolute inset-0 bg-gradient-to-t from-[#123d32]/45 via-transparent to-transparent" /></div>
+          <div className="absolute -left-4 bottom-8 rounded-2xl border border-white/50 bg-white/95 p-4 shadow-xl backdrop-blur sm:-left-7"><div className="flex items-center gap-3"><span className="grid size-10 place-items-center rounded-xl bg-[#e4f0d1] text-[#21845a]"><HandHeart className="size-5" /></span><div><p className="text-xs font-extrabold text-[#123d32]">Community-led initiatives</p><p className="mt-0.5 text-[10px] text-[#77827a]">Local action, lasting change</p></div></div></div>
+          <div className="absolute -right-3 top-9 space-y-2 sm:-right-6"><div className="flex items-center gap-2 rounded-full border border-white/50 bg-white/95 px-3.5 py-2.5 text-[11px] font-bold text-[#123d32] shadow-lg"><ShieldCheck className="size-4 text-[#21845a]" /> Transparent funding</div><div className="ml-5 flex items-center gap-2 rounded-full border border-white/50 bg-white/95 px-3.5 py-2.5 text-[11px] font-bold text-[#123d32] shadow-lg"><BarChart3 className="size-4 text-[#21845a]" /> Measurable impact</div></div>
+          <div className="absolute bottom-8 right-5 hidden rounded-2xl border border-white/20 bg-[#123d32]/90 p-4 text-white backdrop-blur sm:block"><p className="text-[9px] font-bold uppercase tracking-widest text-[#b9db79]">Our belief</p><p className="mt-2 max-w-[190px] text-sm font-bold leading-5">Every climate action deserves a chance to grow.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section className="border-y border-[#123d32]/8 bg-white py-16">
+      <div className="mx-auto max-w-[1240px] px-5 lg:px-8"><div className="flex flex-col justify-between gap-5 md:flex-row md:items-end"><SectionTitle eyebrow="Impact at a glance" title="Small actions. Measurable environmental impact." /><p className="max-w-xs rounded-xl bg-[#f0f3eb] px-4 py-3 text-[11px] leading-5 text-[#6b776f]"><strong className="text-[#34483e]">Demo data:</strong> Figures below are illustrative placeholders and do not represent actual platform achievements.</p></div>
+        <div className="mt-10 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{metrics.map(([value,label,Icon]) => <div key={label} className="group rounded-[20px] border border-[#123d32]/9 bg-[#fafbf7] p-5 transition hover:-translate-y-1 hover:border-[#21845a]/25 hover:shadow-lg"><div className="flex items-center justify-between"><Icon className="size-5 text-[#21845a]" /><span className="rounded-full bg-[#edf1e8] px-2 py-1 text-[8px] font-extrabold uppercase tracking-wider text-[#77827a]">Demo</span></div><p className="mt-8 text-3xl font-bold tracking-[-.05em] text-[#123d32]">{value}</p><p className="mt-1 text-xs font-semibold text-[#77827a]">{label}</p></div>)}</div>
+      </div>
+    </section>
+
+    <section className="py-24" id="about"><div className="mx-auto max-w-[1240px] px-5 lg:px-8"><SectionTitle center eyebrow="The funding gap" title="Good environmental projects shouldn't struggle to find funding." />
+      <div className="mt-12 grid gap-5 lg:grid-cols-2"><article className="relative overflow-hidden rounded-[28px] border border-[#123d32]/8 bg-[#e9f1df] p-7 sm:p-10"><Users className="size-8 text-[#21845a]" /><p className="mt-16 text-[11px] font-extrabold uppercase tracking-widest text-[#21845a]">For communities</p><h3 className="mt-3 max-w-md text-2xl font-bold tracking-[-.035em] text-[#123d32]">The ideas exist. Access often doesn&apos;t.</h3><p className="mt-4 max-w-lg text-sm leading-7 text-[#5e6e65]">Local environmental communities have the passion and projects, but often lack access to corporate funding, professional proposals, and impact reporting tools.</p><span className="absolute -right-12 -top-12 size-40 rounded-full border-[35px] border-[#b9db79]/35" /></article>
+      <article className="relative overflow-hidden rounded-[28px] bg-[#123d32] p-7 text-white sm:p-10"><Building2 className="size-8 text-[#b9db79]" /><p className="mt-16 text-[11px] font-extrabold uppercase tracking-widest text-[#b9db79]">For corporations</p><h3 className="mt-3 max-w-md text-2xl font-bold tracking-[-.035em]">The intent is real. Verification is hard.</h3><p className="mt-4 max-w-lg text-sm leading-7 text-white/65">Companies want meaningful environmental impact, but identifying credible projects and verifying their outcomes remains challenging.</p><Globe2 className="absolute -bottom-10 -right-8 size-52 text-white/[.035]" /></article></div>
+      <p className="mt-8 text-center text-sm font-bold text-[#34483e]">EcoGrant AI connects both sides through one transparent ecosystem.</p></div></section>
+
+    <section id="how-it-works" className="bg-[#edf1e8] py-24"><div className="mx-auto max-w-[1240px] px-5 lg:px-8"><SectionTitle eyebrow="How it works" title="From local initiatives to measurable impact." text="A clearer pathway from a community's first idea to accountable environmental action." />
+      <div className="relative mt-14 grid gap-4 md:grid-cols-2 lg:grid-cols-4"><div className="absolute left-[11%] right-[11%] top-7 hidden border-t border-dashed border-[#21845a]/30 lg:block" />{steps.map(([num,title,text,Icon]) => <article key={num} className="relative rounded-[22px] border border-[#123d32]/8 bg-white p-6"><div className="relative z-10 flex items-center justify-between"><span className="grid size-14 place-items-center rounded-2xl bg-[#123d32] text-[#b9db79]"><Icon className="size-5" /></span><span className="text-xs font-extrabold text-[#21845a]">{num}</span></div><h3 className="mt-9 text-xl font-bold text-[#123d32]">{title}</h3><p className="mt-3 text-sm leading-6 text-[#6b776f]">{text}</p></article>)}</div>
+    </div></section>
+
+    <section id="projects" className="py-24"><div className="mx-auto max-w-[1240px] px-5 lg:px-8"><div className="flex flex-col justify-between gap-6 md:flex-row md:items-end"><SectionTitle eyebrow="Featured projects" title="Real communities. Meaningful climate action." /><span className="max-w-xs text-[11px] leading-5 text-[#77827a]">Illustrative project demonstrations only — not verified active funding opportunities.</span></div>
+      <div className="mt-12 grid gap-5 lg:grid-cols-3">{projects.map((p) => <article key={p.title} className="group overflow-hidden rounded-[24px] border border-[#123d32]/9 bg-white transition duration-300 hover:-translate-y-1.5 hover:shadow-[0_22px_50px_rgba(18,61,50,.12)]"><div className="relative h-56 overflow-hidden"><Image src={p.image} alt="" fill sizes="(max-width: 1024px) 100vw, 33vw" className="object-cover transition duration-700 group-hover:scale-105" /><span className="absolute left-4 top-4 rounded-full bg-white/92 px-3 py-1.5 text-[9px] font-extrabold uppercase tracking-wider text-[#123d32] backdrop-blur">Illustrative</span></div><div className="p-6"><div className="flex items-center justify-between"><span className="flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-wider text-[#21845a]"><p.icon className="size-3.5" />{p.category}</span><span className="flex items-center gap-1 text-[10px] font-semibold text-[#77827a]"><MapPin className="size-3" />{p.location}</span></div><h3 className="mt-4 text-xl font-bold tracking-[-.03em] text-[#123d32]">{p.title}</h3><p className="mt-2 min-h-12 text-sm leading-6 text-[#6b776f]">{p.description}</p><div className="mt-6 flex items-end justify-between border-t border-[#123d32]/8 pt-5"><div><p className="text-[9px] font-bold uppercase tracking-wider text-[#929b95]">Illustrative target</p><p className="mt-1 text-sm font-extrabold text-[#123d32]">{p.target}</p></div><a href="#contact" className="grid size-10 place-items-center rounded-full bg-[#edf1e8] text-[#123d32] transition group-hover:bg-[#21845a] group-hover:text-white" aria-label={`View ${p.title}`}><ArrowRight className="size-4" /></a></div></div></article>)}</div>
+    </div></section>
+
+    <section className="relative overflow-hidden bg-[#123d32] py-24 text-white"><div className="absolute inset-0 opacity-[.07] [background-image:radial-gradient(#b9db79_1px,transparent_1px)] [background-size:24px_24px]"/><div className="relative mx-auto max-w-[1240px] px-5 lg:px-8"><SectionTitle light eyebrow="AI-powered infrastructure" title="Intelligence behind every impact." text="AI helps transform fragmented environmental initiatives into structured, discoverable, and measurable projects." />
+      <div className="mt-14 grid items-center gap-12 lg:grid-cols-[.82fr_1.18fr]"> <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1">{aiFeatures.map(([Icon,title,text],i)=><div key={title} className="group flex gap-4 rounded-2xl border border-white/10 bg-white/[.045] p-4 transition hover:border-[#b9db79]/35 hover:bg-white/[.075]"><span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#b9db79] text-[#123d32]"><Icon className="size-5" /></span><div><p className="text-[10px] font-bold text-[#b9db79]">0{i+1}</p><h3 className="mt-1 text-sm font-bold">{title}</h3><p className="mt-1 text-xs leading-5 text-white/55">{text}</p></div></div>)}</div><DashboardMockup /></div>
+    </div></section>
+
+    <section id="corporates" className="py-24"><div className="mx-auto grid max-w-[1240px] items-center gap-14 px-5 lg:grid-cols-2 lg:px-8"><div className="order-2 lg:order-1"><div className="relative rounded-[30px] bg-[#e6eddf] p-5 sm:p-8"><div className="rounded-[22px] border border-[#123d32]/10 bg-white p-5 shadow-xl"><div className="flex items-center justify-between"><div><p className="text-[9px] font-bold uppercase tracking-wider text-[#77827a]">CSR Portfolio</p><p className="mt-1 font-bold text-[#123d32]">Sustainability overview</p></div><span className="grid size-9 place-items-center rounded-full bg-[#e5f2d0]"><Building2 className="size-4 text-[#21845a]" /></span></div><div className="mt-6 grid grid-cols-3 gap-2">{[["Active","08"],["Allocated","Rp 1.2B"],["On track","87%"]].map(([a,b])=><div key={a} className="rounded-xl bg-[#f5f7f1] p-3"><p className="text-[8px] text-[#77827a]">{a}</p><p className="mt-1 text-xs font-extrabold text-[#123d32]">{b}</p></div>)}</div><div className="mt-5 rounded-xl border border-[#123d32]/8 p-4"><p className="text-[10px] font-bold text-[#34483e]">Funding allocation</p><div className="mt-4 flex h-28 items-end gap-3">{[45,70,52,85,66,90].map((h,i)=><div key={i} className="flex-1 rounded-t-md bg-[#21845a]" style={{height:`${h}%`,opacity:.45+i*.09}} />)}</div></div></div></div></div>
+      <div className="order-1 lg:order-2"><SectionTitle eyebrow="For corporates" title="Make your CSR investment count." text="Discover credible environmental initiatives, connect with local communities, and monitor the progress of your sustainability investments." /><CheckList items={["Discover relevant environmental projects","Evaluate project documentation","Track funding allocation","Monitor project implementation","Generate structured impact reports"]}/><a href="#contact" className="mt-8 inline-flex items-center gap-2 rounded-full bg-[#21845a] px-6 py-3.5 text-sm font-bold text-white transition hover:-translate-y-0.5 hover:bg-[#176d49]">Become a Corporate Partner <ArrowRight className="size-4" /></a></div>
+    </div></section>
+
+    <section id="communities" className="bg-[#e9f1df] py-24"><div className="mx-auto grid max-w-[1240px] items-center gap-14 px-5 lg:grid-cols-2 lg:px-8"><div><SectionTitle eyebrow="For communities" title="Your community can create a bigger impact." text="You bring the initiative. EcoGrant AI helps you find the opportunity." /><CheckList items={["Register environmental initiatives","Build professional proposals with AI","Connect with potential CSR funders","Document environmental activities","Showcase community impact"]}/><a href="#contact" className="mt-8 inline-flex items-center gap-2 rounded-full bg-[#123d32] px-6 py-3.5 text-sm font-bold text-white transition hover:-translate-y-0.5 hover:bg-[#21845a]">Register Your Community <ArrowRight className="size-4" /></a></div>
+      <div className="relative min-h-[560px] overflow-hidden rounded-[30px]"><Image src="/images/community.jpg" alt="Young environmental volunteers planting a seedling together" fill sizes="(max-width: 1024px) 100vw, 50vw" className="object-cover" /><div className="absolute inset-0 bg-gradient-to-t from-[#123d32]/55 via-transparent"/><div className="absolute bottom-6 left-6 right-6 rounded-2xl border border-white/20 bg-[#123d32]/85 p-5 text-white backdrop-blur"><div className="flex items-center gap-3"><span className="grid size-10 place-items-center rounded-full bg-[#b9db79] text-[#123d32]"><Sprout className="size-5" /></span><div><p className="text-xs text-white/60">Built for local action</p><p className="mt-1 text-sm font-bold">From community knowledge to fundable impact.</p></div></div></div></div>
+    </div></section>
+
+    <section className="py-24"><div className="mx-auto max-w-[1240px] px-5 lg:px-8"><div className="grid gap-12 rounded-[30px] border border-[#123d32]/8 bg-white p-7 sm:p-12 lg:grid-cols-[.8fr_1.2fr]"><div><span className="grid size-12 place-items-center rounded-2xl bg-[#123d32] text-[#b9db79]"><Fingerprint className="size-6" /></span><div className="mt-8"><SectionTitle eyebrow="Transparency by design" title="Trust is not claimed. It is demonstrated." text="A shared evidence trail helps every stakeholder see how an initiative moves from plan to reported outcome." /></div></div><div className="grid gap-3 sm:grid-cols-2">{[[FileText,"Project documentation"],[WalletCards,"Funding allocation records"],[ShieldCheck,"Activity verification"],[MapPin,"Photo & location evidence"],[BarChart3,"Progress tracking"],[FileCheck2,"Human-reviewed reporting"]].map(([Icon,label])=><div key={label as string} className="flex items-center gap-3 rounded-xl bg-[#f4f6f0] p-4"><Icon className="size-5 text-[#21845a]" /><span className="text-xs font-bold text-[#34483e]">{label as string}</span></div>)}<div className="sm:col-span-2 mt-3 rounded-xl border border-[#d5dfcc] bg-[#edf3e7] p-4 text-xs leading-6 text-[#53645a]"><strong className="text-[#123d32]">Human accountability remains essential.</strong> AI supports document review and evidence organization, but does not replace field audits or independent validation.</div></div></div>
+    </div></section>
+
+    <section id="contact" className="px-5 pb-5 lg:px-8"><div className="relative mx-auto min-h-[520px] max-w-[1400px] overflow-hidden rounded-[32px]"><Image src="/images/final-forest.jpg" alt="Mangrove restoration landscape along a calm coast" fill sizes="100vw" className="object-cover" /><div className="absolute inset-0 bg-[#123d32]/70"/><div className="relative z-10 flex min-h-[520px] flex-col items-center justify-center px-6 text-center text-white"><p className="text-[11px] font-extrabold uppercase tracking-[.2em] text-[#b9db79]">Start your impact journey</p><h2 className="mt-5 max-w-3xl text-balance text-[38px] font-bold leading-[1.08] tracking-[-.05em] sm:text-[58px]">Let&apos;s turn climate funding into climate action.</h2><p className="mt-5 max-w-xl text-sm leading-7 text-white/70">Whether you&apos;re a company ready to invest in sustainability or a community ready to create change, your next step starts here.</p><div className="mt-8 flex flex-col gap-3 sm:flex-row"><a href="mailto:hello@ecogrant.ai?subject=Corporate%20Partnership" className="rounded-full bg-[#b9db79] px-6 py-3.5 text-sm font-bold text-[#123d32] transition hover:-translate-y-0.5 hover:bg-white">Join as a Corporate Partner</a><a href="mailto:hello@ecogrant.ai?subject=Community%20Registration" className="rounded-full border border-white/35 bg-white/10 px-6 py-3.5 text-sm font-bold text-white backdrop-blur transition hover:bg-white hover:text-[#123d32]">Register as a Community</a></div></div></div></section>
+
+    <footer className="bg-[#0d2f27] pb-8 pt-16 text-white"><div className="mx-auto max-w-[1240px] px-5 lg:px-8"><div className="grid gap-12 border-b border-white/10 pb-14 md:grid-cols-2 lg:grid-cols-[1.6fr_repeat(3,1fr)]"><div><Logo inverse/><p className="mt-5 max-w-xs text-sm leading-6 text-white/55">AI-powered infrastructure connecting corporate CSR funding with grassroots environmental action.</p><div className="mt-6 flex gap-2"><a href="#" aria-label="LinkedIn" className="grid size-9 place-items-center rounded-full border border-white/15 text-xs font-extrabold text-white/70 hover:border-[#b9db79] hover:text-[#b9db79]">in</a><a href="#" aria-label="Website" className="grid size-9 place-items-center rounded-full border border-white/15 text-white/70 hover:border-[#b9db79] hover:text-[#b9db79]"><Globe2 className="size-4" /></a></div></div>{[["Platform",["Explore Projects","How It Works","About Us"]],["Get involved",["For Corporates","For Communities","Contact"]],["Legal",["Privacy Policy","Terms of Service"]]].map(([head,links])=><div key={head as string}><p className="text-xs font-bold text-white">{head as string}</p><div className="mt-5 grid gap-3">{(links as string[]).map(x=><a key={x} href={x==="Explore Projects"?"#projects":x==="How It Works"?"#how-it-works":x==="For Corporates"?"#corporates":x==="For Communities"?"#communities":"#contact"} className="text-xs text-white/50 hover:text-[#b9db79]">{x}</a>)}</div></div>)}</div><div className="flex flex-col justify-between gap-4 pt-7 text-[11px] text-white/40 sm:flex-row"><p>© 2026 EcoGrant AI. All rights reserved.</p><p>Building a more connected and accountable climate impact ecosystem.</p></div></div></footer>
+  </main>;
 }
