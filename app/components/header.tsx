@@ -36,8 +36,8 @@ export default function Header() {
           ))}
         </nav>
         <div className="hidden items-center gap-5 lg:flex">
-          <a href="#contact" className="text-[13px] font-semibold text-[#415047] hover:text-[#21845a]">Sign In</a>
-          <a href="#contact" className="group flex items-center gap-2 rounded-full bg-[#21845a] px-5 py-2.5 text-[13px] font-bold text-white shadow-[0_8px_25px_rgba(33,132,90,.22)] transition hover:-translate-y-0.5 hover:bg-[#176d49]">
+          <a href="/login" className="text-[13px] font-semibold text-[#415047] hover:text-[#21845a]">Masuk</a>
+          <a href="/register" className="group flex items-center gap-2 rounded-full bg-[#21845a] px-5 py-2.5 text-[13px] font-bold text-white shadow-[0_8px_25px_rgba(33,132,90,.22)] transition hover:-translate-y-0.5 hover:bg-[#176d49]">
             Get Started <ArrowUpRight className="size-4 transition-transform group-hover:translate-x-0.5" />
           </a>
         </div>
@@ -50,7 +50,10 @@ export default function Header() {
           {links.map(([label, href]) => (
             <a key={href} href={href} onClick={() => setOpen(false)} className="block border-b border-[#123d32]/8 py-3.5 text-sm font-semibold text-[#34483e]">{label}</a>
           ))}
-          <a href="#contact" onClick={() => setOpen(false)} className="mt-5 flex items-center justify-center rounded-full bg-[#21845a] px-5 py-3 text-sm font-bold text-white">Get Started</a>
+          <div className="mt-5 grid grid-cols-2 gap-3">
+            <a href="/login" onClick={() => setOpen(false)} className="flex items-center justify-center rounded-full border border-[#123d32]/15 px-5 py-3 text-sm font-bold text-[#123d32]">Masuk</a>
+            <a href="/register" onClick={() => setOpen(false)} className="flex items-center justify-center rounded-full bg-[#21845a] px-5 py-3 text-sm font-bold text-white">Daftar</a>
+          </div>
         </nav>
       )}
     </header>
