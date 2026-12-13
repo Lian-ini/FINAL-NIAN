@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { ArrowLeft, ArrowRight, Building2, Leaf, Users } from "lucide-react";
+import LanguageSwitcher from "./language-switcher";
 
 type AuthFormProps = {
   mode: "login" | "register";
@@ -53,9 +54,9 @@ export default function AuthForm({ mode }: AuthFormProps) {
             <span className="grid size-8 place-items-center rounded-lg bg-[#123d32] text-[#b9db79]"><Leaf className="size-4" /></span>
             EcoGrant <span className="-ml-2 text-[#21845a]">AI</span>
           </Link>
-          <Link href="/" className="ml-auto inline-flex items-center gap-2 text-xs font-semibold text-[#68766d] transition hover:text-[#21845a]">
+          <div className="ml-auto flex items-center gap-4"><LanguageSwitcher /><Link href="/" className="inline-flex items-center gap-2 text-xs font-semibold text-[#68766d] transition hover:text-[#21845a]">
             <ArrowLeft className="size-3.5" /> Kembali ke beranda
-          </Link>
+          </Link></div>
         </div>
 
         <div className={`mx-auto flex w-full ${isRegister ? "max-w-[460px]" : "max-w-[420px]"} flex-1 flex-col justify-center py-12`}>
