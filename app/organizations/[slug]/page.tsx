@@ -1,0 +1,13 @@
+import { notFound } from "next/navigation";
+import Link from "next/link";
+
+export const instant = false;
+import { prisma } from "@/lib/prisma";
+
+export default async function OrganizationProfile({ params }: PageProps<"/organizations/[slug]">) {
+  const { slug } = await params;
+  const organization = await prisma.organization.findUnique({ where: { slug, isActive: true, type: "COMMUNITY" }, include: { proposals: { where: { status: { in: ["PUBLISHED", "FUNDED", "COMPLETED"] } }, orderBy: { createdAt: "desc" } } } });
+  if (!organization) notFound();
+  const completed = organization.proposals.filter((proposal) => proposal.status === "COMPLETED");
+  return <main className="min-h-screen bg-[#f7f8f2] px-5 py-12 text-[#18241f]"><article className="mx-auto max-w-5xl"><Link href="/" className="text-sm font-bold text-[#21845a]">EcoGrant AI</Link><header className="mt-8 rounded-3xl bg-[#123d32] p-8 text-white sm:p-12"><p className="text-xs font-bold uppercase tracking-widest text-[#b9db79]">Community profile · {organization.verificationTier.replaceAll("_", " ")}</p><h1 className="mt-4 text-4xl font-bold">{organization.name}</h1><p className="mt-4 max-w-2xl leading-7 text-white/70">{organization.description}</p><div className="mt-8 flex gap-8"><div><p className="text-2xl font-bold">{organization.proposals.length}</p><p className="text-xs text-white/60">Proyek aktif</p></div><div><p className="text-2xl font-bold">{completed.length}</p><p className="text-xs text-white/60">Proyek selesai</p></div><div><p className="text-2xl font-bold">{completed.reduce((sum, proposal) => sum + proposal.estimatedCo2Ton, 0).toLocaleString("id-ID")}</p><p className="text-xs text-white/60">Ton estimasi CO₂e</p></div></div></header><section className="mt-10"><h2 className="text-2xl font-bold text-[#123d32]">Portofolio iklim</h2><div className="mt-5 grid gap-4 md:grid-cols-2">{organization.proposals.map((proposal)=><article key={proposal.id} className="rounded-2xl border border-[#123d32]/10 bg-white p-6"><p className="text-[10px] font-bold uppercase tracking-widest text-[#21845a]">{proposal.climateCategory.replaceAll("_", " ")}</p><h3 className="mt-3 text-xl font-bold text-[#123d32]">{proposal.title}</h3><p className="mt-2 text-sm leading-6 text-[#718077]">{proposal.summary}</p><div className="mt-5 flex justify-between border-t pt-4 text-xs"><span>{proposal.areaHectares} ha · {proposal.estimatedCo2Ton} ton CO₂e</span><span className="font-bold">{proposal.status}</span></div></article>)}</div>{!organization.proposals.length&&<p className="mt-4 text-sm text-[#718077]">Belum ada proyek yang dipublikasikan.</p>}</section></article></main>;
+}

@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useState, type FormEvent } from "react";
+import { useActionState, useState } from "react";
 import { ArrowLeft, ArrowRight, Building2, Leaf, Users } from "lucide-react";
 import LanguageSwitcher from "./language-switcher";
+import { loginAction, registerAction } from "@/actions/auth";
 
 type AuthFormProps = {
   mode: "login" | "register";
@@ -11,15 +12,8 @@ type AuthFormProps = {
 
 export default function AuthForm({ mode }: AuthFormProps) {
   const isRegister = mode === "register";
-  const [message, setMessage] = useState("");
+  const [state, formAction, pending] = useActionState(isRegister ? registerAction : loginAction, null);
   const [role, setRole] = useState<"community" | "organization">("community");
-
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const formData = new FormData(event.currentTarget);
-    const selectedRole = formData.get("role");
-    setMessage(`Pendaftaran ${selectedRole === "community" ? "komunitas" : "instansi/perusahaan"} siap dikirim. Hubungkan autentikasi backend untuk melanjutkan.`);
-  }
 
   return (
     <main className="grid min-h-screen bg-[#f7f8f2] lg:grid-cols-[1fr_1fr]">
@@ -66,7 +60,7 @@ export default function AuthForm({ mode }: AuthFormProps) {
             {isRegister ? "Daftar untuk mulai mengembangkan dampak proyekmu." : "Masukkan detail akun untuk melanjutkan."}
           </p>
 
-          <form className="mt-8 grid gap-5" onSubmit={handleSubmit}>
+          <form className="mt-8 grid gap-5" action={formAction}>
             {isRegister && <fieldset className="grid gap-2.5">
               <legend className="mb-1 text-xs font-bold text-[#34483e]">Daftar sebagai</legend>
               <div className="grid grid-cols-2 gap-3">
@@ -103,7 +97,7 @@ export default function AuthForm({ mode }: AuthFormProps) {
                 <label htmlFor="password" className="text-xs font-bold text-[#34483e]">Kata sandi</label>
                 {!isRegister && <span className="text-[11px] font-semibold text-[#21845a]">Lupa kata sandi?</span>}
               </div>
-              <input id="password" name="password" type="password" autoComplete={isRegister ? "new-password" : "current-password"} minLength={8} required placeholder="Minimal 8 karakter" className="h-12 rounded-xl border border-[#123d32]/12 bg-white px-4 text-sm text-[#18241f] outline-none transition placeholder:text-[#a1aaa3] focus:border-[#21845a] focus:ring-4 focus:ring-[#21845a]/10" />
+              <input id="password" name="password" type="password" autoComplete={isRegister ? "new-password" : "current-password"} minLength={isRegister ? 10 : 1} required placeholder={isRegister ? "Minimal 10 karakter" : "Kata sandi akun"} className="h-12 rounded-xl border border-[#123d32]/12 bg-white px-4 text-sm text-[#18241f] outline-none transition placeholder:text-[#a1aaa3] focus:border-[#21845a] focus:ring-4 focus:ring-[#21845a]/10" />
             </div>
 
             {isRegister && <label className="flex items-start gap-3 text-xs leading-5 text-[#718077]">
@@ -111,12 +105,12 @@ export default function AuthForm({ mode }: AuthFormProps) {
               <span>Saya menyetujui <span className="font-semibold text-[#21845a]">Syarat Layanan</span> dan <span className="font-semibold text-[#21845a]">Kebijakan Privasi</span>.</span>
             </label>}
 
-            <button type="submit" className="group mt-1 inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-[#21845a] px-5 text-sm font-bold text-white shadow-[0_10px_25px_rgba(33,132,90,.18)] transition hover:bg-[#176d49] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#21845a]">
-              {isRegister ? "Buat akun" : "Masuk"}<ArrowRight className="size-4 transition-transform group-hover:translate-x-1" />
+            <button type="submit" disabled={pending} className="group mt-1 inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-[#21845a] px-5 text-sm font-bold text-white shadow-[0_10px_25px_rgba(33,132,90,.18)] transition hover:bg-[#176d49] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#21845a] disabled:opacity-60">
+              {pending ? "Memproses..." : isRegister ? "Buat akun" : "Masuk"}<ArrowRight className="size-4 transition-transform group-hover:translate-x-1" />
             </button>
           </form>
 
-          {message && <p role="status" className="mt-4 rounded-xl border border-[#21845a]/15 bg-[#eaf2e2] px-4 py-3 text-xs leading-5 text-[#315b43]">{message}</p>}
+          {state && !state.success && <p role="alert" className="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs leading-5 text-red-800">{state.error}</p>}
 
           <p className="mt-7 text-center text-sm text-[#718077]">
             {isRegister ? "Sudah punya akun?" : "Belum punya akun?"}{" "}

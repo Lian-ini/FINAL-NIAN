@@ -1,0 +1,355 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+SUPER_ADMIN
+COMMUNITY_ADMIN
+COMPANY_PIC
+FIELD_VERIFIER
+}
+enum OrganizationType {
+COMMUNITY
+CORPORATE
+}
+enum VerificationTier {
+UNVERIFIED
+TIER_1_GRASSROOTS
+TIER_2_INSTITUTIONAL
+CORP_VERIFIED
+}
+enum DocumentType {
+KTP_KETUA
+SURAT_DOMISILI
+AKTA_SK
+NPWP
+NIB
+SURAT_TUGAS_PIC
+}
+enum ReviewStatus {
+PENDING
+APPROVED
+REJECTED
+}
+enum SiteType {
+FACTORY
+OFFICE
+MINING_CONCESSION
+BRANCH
+}
+enum ClimateCategory {
+MANGROVE_BLUE_CARBON
+REFORESTATION
+RENEWABLE_ENERGY
+WASTE_CIRCULAR
+WATER_CONSERVATION
+}
+enum MandateStatus {
+ACTIVE
+PAUSED
+FULFILLED
+}
+enum ProposalStatus {
+DRAFT
+IN_REVIEW
+PUBLISHED
+FUNDED
+COMPLETED
+WITHDRAWN
+}
+enum RABCategory {
+BIBIT_MATERIAL
+UPAH_LOKAL
+LOGISTIK
+MONITORING
+ADMIN
+}
+enum MilestoneStatus {
+LOCKED
+READY_FOR_CLAIM
+UNDER_REVIEW
+DISBURSED
+}
+enum DealStatus {
+INQUIRY
+PITCH_SCHEDULED
+TERM_SHEET_SENT
+COMMITTED
+CANCELLED
+}
+enum LedgerEntryType {
+DEPOSIT
+DISBURSEMENT
+PLATFORM_FEE
+REVERSAL
+}
+enum DisbursementStatus {
+PENDING_REVIEW
+APPROVED
+REJECTED_REVISION
+}
+enum FieldVerificationStatus {
+PENDING
+VERIFIED
+REJECTED
+}
+
+model User {
+  id String @id @default(cuid())
+  email String @unique
+  passwordHash String
+  name String
+  role Role @default(COMMUNITY_ADMIN)
+  organizationId String
+  createdAt DateTime @default(now())
+  organization Organization @relation(fields: [organizationId], references: [id])
+  messages DealMessage[]
+  reviewedDisbursements DisbursementRequest[] @relation("DisbursementReviewer")
+  auditLogs AuditLog[]
+}
+
+model Organization {
+  id String @id @default(cuid())
+  name String
+  slug String @unique
+  type OrganizationType
+  verificationTier VerificationTier @default(UNVERIFIED)
+  description String @default("")
+  npwp String?
+  nib String?
+  skKemenkumham String?
+  bankAccountNumber String?
+  bankName String?
+  isActive Boolean @default(true)
+  createdAt DateTime @default(now())
+  users User[]
+  documents VerificationDocument[]
+  sites OperationalSite[]
+  mandates CorporateMandate[]
+  proposals Proposal[]
+  companyDeals DealRoom[] @relation("CompanyDeals")
+  communityDeals DealRoom[] @relation("CommunityDeals")
+  embedWidget EmbedWidgetConfig?
+  auditLogs AuditLog[]
+}
+
+model VerificationDocument {
+  id String @id @default(cuid())
+  organizationId String
+  docType DocumentType
+  fileUrl String
+  mimeType String @default("application/pdf")
+  status ReviewStatus @default(PENDING)
+  reviewerNotes String?
+  verifiedAt DateTime?
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+}
+
+model OperationalSite {
+  id String @id @default(cuid())
+  organizationId String
+  name String
+  siteType SiteType
+  latitude Float
+  longitude Float
+  geom Unsupported("geometry(Point, 4326)")?
+  ring1RadiusKm Float @default(10)
+  ring2RadiusKm Float @default(50)
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+}
+
+model CorporateMandate {
+  id String @id @default(cuid())
+  organizationId String
+  title String
+  sdgTargets String[]
+  climateCategory ClimateCategory
+  minBudget Decimal @db.Decimal(18, 2)
+  maxBudget Decimal @db.Decimal(18, 2)
+  targetCo2Ton Float
+  minCommunityTier VerificationTier @default(UNVERIFIED)
+  status MandateStatus @default(ACTIVE)
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  matches MatchScore[]
+  dealRooms DealRoom[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Proposal {
+  id String @id @default(cuid())
+  organizationId String
+  title String
+  summary String
+  climateCategory ClimateCategory
+  sdgTargets String[]
+  status ProposalStatus @default(DRAFT)
+  totalBudget Decimal @db.Decimal(18, 2)
+  fundedAmount Decimal @default(0) @db.Decimal(18, 2)
+  estimatedCo2Ton Float
+  treeOrUnitCount Int
+  durationMonths Int
+  areaHectares Float
+  polygonGeoJson Json
+  geom Unsupported("geometry(Polygon, 4326)")?
+  organization Organization @relation(fields: [organizationId], references: [id])
+  rabItems ProposalRABItem[]
+  milestones ProposalMilestone[]
+  matches MatchScore[]
+  dealRooms DealRoom[]
+  ledgerEntries EscrowLedger[]
+  disbursements DisbursementRequest[]
+  fieldUpdates FieldUpdate[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model ProposalRABItem {
+  id String @id @default(cuid())
+  proposalId String
+  category RABCategory
+  itemName String
+  quantity Float
+  unit String
+  unitPrice Decimal @db.Decimal(18, 2)
+  subtotal Decimal @db.Decimal(18, 2)
+  proposal Proposal @relation(fields: [proposalId], references: [id], onDelete: Cascade)
+}
+
+model ProposalMilestone {
+  id String @id @default(cuid())
+  proposalId String
+  sequenceNumber Int
+  title String
+  percentage Int
+  amount Decimal @db.Decimal(18, 2)
+  deliverables String
+  status MilestoneStatus @default(LOCKED)
+  proposal Proposal @relation(fields: [proposalId], references: [id], onDelete: Cascade)
+  disbursements DisbursementRequest[]
+  @@unique([proposalId, sequenceNumber])
+}
+
+model MatchScore {
+  id String @id @default(cuid())
+  mandateId String
+  proposalId String
+  totalScore Float
+  geoScore Float
+  thematicScore Float
+  budgetScore Float
+  tierScore Float
+  distanceKm Float
+  matchReason String
+  updatedAt DateTime @updatedAt
+  mandate CorporateMandate @relation(fields: [mandateId], references: [id], onDelete: Cascade)
+  proposal Proposal @relation(fields: [proposalId], references: [id], onDelete: Cascade)
+  @@unique([mandateId, proposalId])
+}
+
+model DealRoom {
+  id String @id @default(cuid())
+  mandateId String
+  proposalId String
+  companyOrgId String
+  communityOrgId String
+  status DealStatus @default(INQUIRY)
+  committedAmount Decimal @default(0) @db.Decimal(18, 2)
+  cancellationReason String?
+  mandate CorporateMandate @relation(fields: [mandateId], references: [id])
+  proposal Proposal @relation(fields: [proposalId], references: [id])
+  company Organization @relation("CompanyDeals", fields: [companyOrgId], references: [id])
+  community Organization @relation("CommunityDeals", fields: [communityOrgId], references: [id])
+  messages DealMessage[]
+  ledgerEntries EscrowLedger[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model DealMessage {
+  id String @id @default(cuid())
+  dealRoomId String
+  senderId String
+  message String
+  attachmentUrl String?
+  createdAt DateTime @default(now())
+  dealRoom DealRoom @relation(fields: [dealRoomId], references: [id], onDelete: Cascade)
+  sender User @relation(fields: [senderId], references: [id])
+}
+
+model EscrowLedger {
+  id String @id @default(cuid())
+  dealRoomId String
+  proposalId String
+  entryType LedgerEntryType
+  amount Decimal @db.Decimal(18, 2)
+  referenceCode String @unique
+  notes String
+  createdAt DateTime @default(now())
+  dealRoom DealRoom @relation(fields: [dealRoomId], references: [id])
+  proposal Proposal @relation(fields: [proposalId], references: [id])
+}
+
+model DisbursementRequest {
+  id String @id @default(cuid())
+  milestoneId String
+  proposalId String
+  status DisbursementStatus @default(PENDING_REVIEW)
+  actualExpense Decimal @db.Decimal(18, 2)
+  receiptUrls String[]
+  verifierNotes String?
+  reviewedById String?
+  createdAt DateTime @default(now())
+  milestone ProposalMilestone @relation(fields: [milestoneId], references: [id])
+  proposal Proposal @relation(fields: [proposalId], references: [id])
+  reviewedBy User? @relation("DisbursementReviewer", fields: [reviewedById], references: [id])
+}
+
+model FieldUpdate {
+  id String @id @default(cuid())
+  proposalId String
+  disbursementRequestId String?
+  mediaUrl String
+  caption String
+  capturedLat Float
+  capturedLng Float
+  capturedAt DateTime
+  isGpsValid Boolean
+  distanceFromSiteMeters Float
+  perceptualHash String
+  verifierStatus FieldVerificationStatus @default(PENDING)
+  proposal Proposal @relation(fields: [proposalId], references: [id], onDelete: Cascade)
+  @@unique([perceptualHash])
+}
+
+model EmbedWidgetConfig {
+  id String @id @default(cuid())
+  organizationId String @unique
+  apiKey String @unique @default(cuid())
+  primaryColor String @default("#21845a")
+  showBudget Boolean @default(true)
+  selectedProposalIds String[]
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+}
+
+model AuditLog {
+  id String @id @default(cuid())
+  userId String
+  organizationId String?
+  action String
+  entityType String
+  entityId String
+  oldValue Json?
+  newValue Json?
+  createdAt DateTime @default(now())
+  user User @relation(fields: [userId], references: [id])
+  organization Organization? @relation(fields: [organizationId], references: [id])
+}
+
