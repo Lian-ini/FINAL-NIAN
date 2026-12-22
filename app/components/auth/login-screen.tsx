@@ -6,26 +6,16 @@ import { useSearchParams } from "next/navigation";
 import { ArrowRight, Info } from "lucide-react";
 import { EMAIL_RE } from "@/lib/validate";
 import { loginAction } from "@/actions/auth";
-import { Button, fakeRequest } from "../ui/button";
+import { Button } from "../ui/button";
 import { Field, PasswordInput, inputClass } from "../ui/inputs";
 import { Modal } from "../ui/overlay";
 import { DemoAccounts, SHOW_DEMO_ACCOUNTS } from "../demo-accounts";
 
 
-function ForgotModal({ open, onClose, initialEmail }: { open: boolean; onClose: () => void; initialEmail: string }) {
-  const [email, setEmail] = useState(initialEmail);
-  const [state, setState] = useState<"idle" | "loading" | "success">("idle");
-  const [sent, setSent] = useState(false);
-  const err = email && !EMAIL_RE.test(email) ? "Format email belum benar" : undefined;
+function ForgotModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   return (
-    <Modal open={open} onClose={() => { onClose(); setSent(false); setState("idle"); }} title={sent ? "Cek kotak masuk Anda" : "Atur ulang kata sandi"} description={sent ? `Kami mengirim tautan ke ${email}. Tautan berlaku 30 menit.` : "Masukkan email akun Anda. Kami kirim tautan untuk membuat kata sandi baru."}>
-      {!sent && (
-        <form className="grid gap-4" onSubmit={async (e) => { e.preventDefault(); if (!EMAIL_RE.test(email)) return; setState("loading"); await fakeRequest(); setState("success"); await fakeRequest(500); setSent(true); }}>
-          <Field label="Email" error={err}>{(a) => <input {...a} type="email" value={email} onChange={(e) => setEmail(e.target.value)} className={inputClass(err)} placeholder="nama@email.com" data-autofocus />}</Field>
-          {/* TODO(backend): endpoint reset kata sandi */}
-          <Button type="submit" block state={state} disabled={!email || !!err}>Kirim tautan</Button>
-        </form>
-      )}
+    <Modal open={open} onClose={onClose} title="Lupa kata sandi?" description="Hubungi admin platform. Admin akan membuat kata sandi sementara untuk akun Anda." footer={<Button onClick={onClose}>Mengerti</Button>}>
+      <p className="text-sm text-deep-2">Pengiriman tautan lewat email belum tersedia.</p>
     </Modal>
   );
 }
@@ -83,7 +73,7 @@ export function LoginScreen() {
 
       {SHOW_DEMO_ACCOUNTS && <DemoAccounts selectedEmail={cred.email} onPick={(c) => { setCred(c); setTouched({ email: false, password: false }); }} />}
 
-      <ForgotModal open={forgot} onClose={() => setForgot(false)} initialEmail={cred.email} />
+      <ForgotModal open={forgot} onClose={() => setForgot(false)} />
     </div>
   );
 }

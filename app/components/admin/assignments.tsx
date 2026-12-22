@@ -1,5 +1,7 @@
 "use client";
 
+import { useRouter } from "next/navigation";
+import { assignVerifier } from "@/actions/workspace";
 import { useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { CheckCircle2, Clock, MapPin, Send, Sparkles } from "lucide-react";
@@ -21,13 +23,22 @@ export function Assignments({ openChecks, assignments, verifiers }: Props) {
   const [done, setDone] = useState(assignments);
   const [pick, setPick] = useState<Record<string, string>>({});
 
-  const assign = (a: OpenCheckView) => {
-    const chosen = pick[a.id] ?? rankVerifiers(a, verifiers)[0]!.v.id;
+  const router = useRouter();
+
+  const assign = async (a: OpenCheckView) => {
+    const chosen = pick[a.id] ?? rankVerifiers(a, verifiers)[0]?.v.id;
     const v = verifiers.find((x) => x.id === chosen)!;
+    if (!v) return;
+    const res = await assignVerifier({ reportId: a.id, verifierId: v.id });
+    if (!res.success) { toast({ tone: "info", title: "Gagal menugaskan", body: res.error }); return; }
     setOpen((xs) => xs.filter((x) => x.id !== a.id));
     setDone((xs) => [{ id: a.id, title: a.title, program: a.program, verifier: v.name }, ...xs]);
-    // TODO(backend): buat VerificationTask + notifikasi ke verifikator.
-    toast({ title: `Ditugaskan ke ${v.name}`, body: "Verifikator menerima notifikasi tugas baru.", action: { label: "Urungkan", onClick: () => { setOpen((xs) => [a, ...xs]); setDone((xs) => xs.filter((x) => x.id !== a.id)); } } });
+    router.refresh();
+    const undo = async () => {
+      if (!(await assignVerifier({ reportId: a.id, verifierId: null })).success) return;
+      setOpen((xs) => [a, ...xs]); setDone((xs) => xs.filter((x) => x.id !== a.id)); router.refresh();
+    };
+    toast({ title: `Ditugaskan ke ${v.name}`, body: "Tugas muncul di dashboard verifikator.", action: { label: "Urungkan", onClick: () => void undo() } });
   };
 
   return (
@@ -40,7 +51,7 @@ export function Assignments({ openChecks, assignments, verifiers }: Props) {
               {open.map((a) => {
                 const p = a.program;
                 const ranked = rankVerifiers(a, verifiers);
-                const sel = pick[a.id] ?? ranked[0]!.v.id;
+                const sel = pick[a.id] ?? ranked[0]?.v.id;
                 return (
                   <motion.li key={a.id} layout exit={{ opacity: 0, x: 40 }} className="rounded-[20px] border border-edge bg-white p-4 sm:p-5">
                     <div className="flex flex-wrap items-center gap-2"><Badge tone={PRIORITY[a.priority].tone} icon={false}>{PRIORITY[a.priority].label}</Badge><span className="text-xs text-mute">dilaporkan {relTime(a.reported)}</span></div>
@@ -60,7 +71,7 @@ export function Assignments({ openChecks, assignments, verifiers }: Props) {
                         ))}
                       </div>
                     </fieldset>
-                    <div className="mt-4 flex justify-end"><Button onClick={() => assign(a)}><Send className="size-4" aria-hidden /> Tugaskan</Button></div>
+                    <div className="mt-4 flex justify-end"><Button disabled={!ranked.length} onClick={() => void assign(a)}><Send className="size-4" aria-hidden /> Tugaskan</Button></div>
                   </motion.li>
                 );
               })}

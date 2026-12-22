@@ -2,8 +2,6 @@
 
 import { randomUUID } from "node:crypto";
 import { updateTag } from "next/cache";
-import { mkdir, writeFile } from "node:fs/promises";
-import { join } from "node:path";
 import { z } from "zod";
 import { ClimateCategory, DocumentType, DisbursementStatus, LedgerEntryType, MandateStatus, OrganizationType, ProposalStatus, RABCategory, ReviewStatus, Role, SiteType, VerificationTier, Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
@@ -11,12 +9,16 @@ import { DATA_TAG } from "@/lib/data/db";
 import { requireRole } from "@/lib/rbac";
 import { recalculateMatchesForMandate } from "@/lib/matchmaking";
 import { calculateImpact } from "@/lib/carbon-calculator";
+import { storeFile } from "@/lib/files";
+import { syncMandate } from "@/lib/mandate";
+import { getPlatformRules } from "@/lib/settings";
 import * as exifr from "exifr";
 import sharp from "sharp";
 import { booleanPointInPolygon, distance, lineString, nearestPointOnLine, point } from "@turf/turf";
 
 export type ActionResult<T> = { success: true; data: T } | { success: false; error: string };
 const result = <T>(data: T): ActionResult<T> => ({ success: true, data });
+const requireApprover = (actor: { teamRole: string | null }) => { if (actor.teamRole === "Viewer") throw new Error("Peran Viewer hanya bisa melihat. Minta Admin atau Approver."); };
 const failure = (error: unknown): ActionResult<never> => ({ success: false, error: error instanceof Error ? error.message : "Permintaan gagal diproses" });
 
 /** Poligon persegi di sekitar titik lokasi, luas mengikuti hektar (minimal ±0,04 ha). */
@@ -35,6 +37,8 @@ export async function registerOrganization(input: unknown): Promise<ActionResult
     const parsed = z.object({ name: z.string().min(2), slug: z.string().regex(/^[a-z0-9-]+$/), email: z.string().email(), password: z.string().min(10), personName: z.string().min(2), type: z.enum(["COMMUNITY", "CORPORATE"]), description: z.string().max(2000).default("") }).parse(input);
     const bcrypt = await import("bcryptjs");
     const org = await prisma.organization.create({ data: { name: parsed.name, slug: parsed.slug, description: parsed.description, type: parsed.type as OrganizationType, users: { create: { email: parsed.email, name: parsed.personName, passwordHash: await bcrypt.hash(parsed.password, 12), role: parsed.type === "COMMUNITY" ? Role.COMMUNITY_ADMIN : Role.COMPANY_PIC } } } });
+    if (org.type === "CORPORATE") await syncMandate(org.id);
+    bumpDataCache();
     return result({ organizationId: org.id });
   } catch (error) { return failure(error); }
 }
@@ -44,14 +48,10 @@ export async function uploadVerificationDocument(input: unknown): Promise<Action
   try {
     const data = z.object({ docType: z.nativeEnum(DocumentType), filename: z.string().min(1).max(150), mimeType: z.enum(["application/pdf", "image/jpeg", "image/png"]), fileBase64: z.string().min(100).max(16_000_000) }).parse(input);
     const file = Buffer.from(data.fileBase64.replace(/^data:[^;]+;base64,/, ""), "base64");
-    const extension = data.mimeType === "application/pdf" ? "pdf" : data.mimeType === "image/jpeg" ? "jpg" : "png";
     const signatureValid = data.mimeType === "application/pdf" ? file.subarray(0, 5).toString("ascii") === "%PDF-" : data.mimeType === "image/jpeg" ? file[0] === 0xff && file[1] === 0xd8 && file[2] === 0xff : file.subarray(0, 8).equals(Buffer.from([0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a]));
     if (!signatureValid) throw new Error("Isi file tidak cocok dengan jenis dokumen yang dipilih");
-    const filename = `${randomUUID()}.${extension}`;
-    const path = join(process.cwd(), ".private-uploads");
-    await mkdir(path, { recursive: true });
-    await writeFile(join(path, filename), file, { flag: "wx" });
-    const document = await prisma.verificationDocument.create({ data: { organizationId: actor.organizationId, docType: data.docType, fileUrl: filename, mimeType: data.mimeType } });
+    const stored = await storeFile({ data: file, mimeType: data.mimeType, organizationId: actor.organizationId, isPrivate: true });
+    const document = await prisma.verificationDocument.create({ data: { organizationId: actor.organizationId, docType: data.docType, fileUrl: stored.url, mimeType: data.mimeType } });
     return result({ id: document.id });
   } catch (error) { return failure(error); }
 }
@@ -187,7 +187,9 @@ export async function publishProposal(id: string): Promise<ActionResult<{ id: st
 export async function fundProposal(input: unknown): Promise<ActionResult<{ id: string }>> {
   const actor = await requireRole([Role.COMPANY_PIC]);
   try {
-    const data = z.object({ proposalId: z.string(), amount: z.coerce.number().positive() }).parse(input);
+    requireApprover(actor);
+    const data = z.object({ proposalId: z.string(), amount: z.coerce.number().positive(), terms: z.union([z.literal(2), z.literal(3)]).optional() }).parse(input);
+    const rules = await getPlatformRules();
     const deal = await prisma.$transaction(async (tx) => {
       const proposal = await tx.proposal.findFirst({ where: { id: data.proposalId, status: { in: [ProposalStatus.PUBLISHED, ProposalStatus.FUNDED] }, organization: { isActive: true } } });
       if (!proposal) throw new Error("Proposal tidak ditemukan atau sudah tidak tersedia");
@@ -204,13 +206,19 @@ export async function fundProposal(input: unknown): Promise<ActionResult<{ id: s
           messages: { create: { senderId: actor.id, message: `Kami berkomitmen mendanai Rp ${data.amount.toLocaleString("id-ID")} untuk proposal ini.` } },
         },
       });
+      if (data.terms && !(await tx.proposalMilestone.count({ where: { proposalId: proposal.id, OR: [{ status: "DISBURSED" }, { disbursements: { some: {} } }] } }))) {
+        const plan = data.terms === 2 ? [60, 40] : [40, 35, 25];
+        const total = proposal.totalBudget.toNumber();
+        await tx.proposalMilestone.deleteMany({ where: { proposalId: proposal.id } });
+        await tx.proposalMilestone.createMany({ data: plan.map((percentage, i) => ({ proposalId: proposal.id, sequenceNumber: i + 1, title: i === 0 ? "Persiapan & pelaksanaan" : i === plan.length - 1 ? "Pemeliharaan & laporan akhir" : "Pelaksanaan lanjutan", percentage, amount: Math.round(total * percentage / 100), deliverables: "Laporan kegiatan", status: i === 0 ? "READY_FOR_CLAIM" as const : "LOCKED" as const })) });
+      }
       const newFunded = alreadyFunded + data.amount;
       await tx.proposal.update({ where: { id: proposal.id }, data: { fundedAmount: newFunded, status: newFunded >= proposal.totalBudget.toNumber() - 0.01 ? ProposalStatus.FUNDED : undefined } });
-      const fee = Math.round(data.amount * 0.05 * 100) / 100;
+      const fee = Math.round(data.amount * rules.fee) / 100;
       await tx.escrowLedger.createMany({ data: [
         { dealRoomId: room.id, proposalId: proposal.id, entryType: LedgerEntryType.DEPOSIT, amount: data.amount, referenceCode: `DEP-${randomUUID()}`, notes: "Simulated gross escrow deposit; invoice issued" },
-        { dealRoomId: room.id, proposalId: proposal.id, entryType: LedgerEntryType.PLATFORM_FEE, amount: fee, referenceCode: `FEE-${randomUUID()}`, notes: "5% platform fee deducted from escrow" },
-      ] });
+        { dealRoomId: room.id, proposalId: proposal.id, entryType: LedgerEntryType.PLATFORM_FEE, amount: fee, referenceCode: `FEE-${randomUUID()}`, notes: `${rules.fee}% platform fee deducted from escrow` },
+      ].filter((entry) => entry.amount > 0) });
       await tx.auditLog.create({ data: { userId: actor.id, organizationId: actor.organizationId, action: "PROPOSAL_FUNDED", entityType: "DealRoom", entityId: room.id, newValue: { proposalId: proposal.id, amount: data.amount } } });
       return room;
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
@@ -234,6 +242,7 @@ export async function openDealRoom(input: unknown): Promise<ActionResult<{ id: s
 export async function commitDeal(input: unknown): Promise<ActionResult<{ id: string }>> {
   const actor = await requireRole([Role.COMPANY_PIC]);
   try {
+    requireApprover(actor);
     const data = z.object({ dealRoomId: z.string(), amount: z.coerce.number().positive() }).parse(input);
     const deal = await prisma.$transaction(async (tx) => {
       const room = await tx.dealRoom.findFirst({ where: { id: data.dealRoomId, companyOrgId: actor.organizationId }, include: { proposal: true } });
@@ -350,6 +359,7 @@ export async function reviewDisbursement(input: unknown): Promise<ActionResult<{
 export async function releaseMilestone(milestoneId: string): Promise<ActionResult<{ id: string }>> {
   const actor = await requireRole([Role.COMPANY_PIC]);
   try {
+    requireApprover(actor);
     const id = z.string().parse(milestoneId);
     await prisma.$transaction(async (tx) => {
       const milestone = await tx.proposalMilestone.findFirst({ where: { id, status: "READY_FOR_CLAIM" }, include: { proposal: { include: { dealRooms: { where: { status: "COMMITTED", companyOrgId: actor.organizationId } } } } } });
@@ -404,7 +414,7 @@ export async function uploadFieldUpdate(input: unknown): Promise<ActionResult<{ 
     const inside = booleanPointInPolygon(photographed, polygon);
     const boundary = lineString(geometry.coordinates[0]);
     const distanceMeters = inside ? 0 : distance(photographed, nearestPointOnLine(boundary, photographed)) * 1000;
-    if (distanceMeters > 500) throw new Error("Foto harus berada di dalam atau maksimal 500 meter dari area proposal");
+    if (distanceMeters > (await getPlatformRules()).radius) throw new Error("Foto harus berada di dalam atau maksimal 500 meter dari area proposal");
     const imageProcessor = sharp(image);
     const imageMetadata = await imageProcessor.metadata();
     const expectedFormat = data.mimeType === "image/jpeg" ? "jpeg" : data.mimeType === "image/png" ? "png" : "webp";
@@ -417,12 +427,9 @@ export async function uploadFieldUpdate(input: unknown): Promise<ActionResult<{ 
     const captured = metadata?.DateTimeOriginal;
     const capturedAt = captured instanceof Date ? captured : typeof captured === "string" ? new Date(captured) : data.capturedAt ? new Date(data.capturedAt) : null;
     if (!capturedAt || Number.isNaN(capturedAt.getTime())) throw new Error("Foto tidak memiliki waktu pengambilan asli");
-    const filename = `${randomUUID()}.${data.mimeType === "image/jpeg" ? "jpg" : data.mimeType === "image/png" ? "png" : "webp"}`;
-    const uploadsPath = join(process.cwd(), "public", "uploads");
-    await mkdir(uploadsPath, { recursive: true });
-    await writeFile(join(uploadsPath, filename), image, { flag: "wx" });
+    const stored = await storeFile({ data: image, mimeType: data.mimeType, organizationId: actor.organizationId });
     const uploader = await prisma.user.findUnique({ where: { id: actor.id }, select: { name: true } });
-    const update = await prisma.fieldUpdate.create({ data: { proposalId: proposal.id, caption: data.caption, title: data.caption, activityType: data.activityType || "Penanaman", count: data.count ?? proposal.treeOrUnitCount ?? 0, unit: data.unit || "unit", reportedBy: uploader?.name ?? "Komunitas", mediaUrl: `/uploads/${filename}`, capturedLat: latitude, capturedLng: longitude, capturedAt, isGpsValid: true, distanceFromSiteMeters: Math.round(distanceMeters * 100) / 100, perceptualHash, verifierStatus: "PENDING" } });
+    const update = await prisma.fieldUpdate.create({ data: { proposalId: proposal.id, caption: data.caption, title: data.caption, activityType: data.activityType || "Penanaman", count: data.count ?? proposal.treeOrUnitCount ?? 0, unit: data.unit || "unit", reportedBy: uploader?.name ?? "Komunitas", mediaUrl: stored.url, capturedLat: latitude, capturedLng: longitude, capturedAt, isGpsValid: true, distanceFromSiteMeters: Math.round(distanceMeters * 100) / 100, perceptualHash, verifierStatus: "PENDING" } });
     bumpDataCache();
     return result({ id: update.id, isGpsValid: true, distanceFromSiteMeters: update.distanceFromSiteMeters });
   } catch (error) { return failure(error); }

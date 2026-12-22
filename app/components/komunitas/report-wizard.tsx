@@ -115,16 +115,10 @@ export function ReportWizard({ reporter, proposalId, latitude = -6.9236, longitu
   const submit = async () => {
     setError(null);
     setState("loading");
-    if (!navigator.onLine) {
-      enqueue({ kind: "laporan", title: `${type} · ${count} ${t?.unit}` });
-      setDone("queued"); setState("success"); setBurst(Date.now());
-      try { localStorage.removeItem(DRAFT_KEY); } catch { /* abaikan */ }
-      return;
-    }
     if (!proposalId) { setState("idle"); setError("Ajukan proposal terlebih dahulu sebelum mengirim laporan kegiatan."); return; }
     const photo = photos.find((p) => p.dataUrl);
     if (!photo?.dataUrl) { setState("idle"); setError("Foto belum siap diunggah. Coba tambahkan foto lagi."); return; }
-    const res = await uploadFieldUpdate({
+    const payload = {
       proposalId,
       caption: note.trim() || `${type} · ${count} ${t?.unit ?? "unit"}`,
       imageBase64: photo.dataUrl,
@@ -135,7 +129,14 @@ export function ReportWizard({ reporter, proposalId, latitude = -6.9236, longitu
       latitude: photo.coords?.[0] ?? latitude,
       longitude: photo.coords?.[1] ?? longitude,
       capturedAt: photo.takenAt,
-    });
+    };
+    if (!navigator.onLine) {
+      enqueue({ kind: "laporan", title: `${type} · ${count} ${t?.unit}`, payload });
+      setDone("queued"); setState("success"); setBurst(Date.now());
+      try { localStorage.removeItem(DRAFT_KEY); } catch { /* abaikan */ }
+      return;
+    }
+    const res = await uploadFieldUpdate(payload);
     if (!res.success) { setState("idle"); setError(res.error); return; }
     setDone("sent"); setState("success"); setBurst(Date.now());
     router.refresh();

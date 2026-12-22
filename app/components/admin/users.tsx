@@ -1,12 +1,15 @@
 "use client";
 
+import { useRouter } from "next/navigation";
+import { inviteUser, resetUserPassword } from "@/actions/workspace";
+import { CredentialModal, type Credential } from "../ui/credentials";
 import { useMemo, useState } from "react";
 import { updateUserAccess } from "@/actions/admin";
 import { Mail, UserMinus, UserPlus, UserCheck } from "lucide-react";
 import type { AdminUser, PlatformRole } from "@/lib/domain/types";
 import { relTime } from "@/lib/format";
 import { Badge, Chip } from "../ui/badge";
-import { Button, fakeRequest } from "../ui/button";
+import { Button } from "../ui/button";
 import { Field, Select, inputClass } from "../ui/inputs";
 import { Modal } from "../ui/overlay";
 import { NoResults } from "../ui/states";
@@ -23,7 +26,10 @@ const ROLE_HINT: Record<PlatformRole, string> = {
   "Super Admin": "Mengelola seluruh platform",
 };
 
-export function UsersTable({ users: initial }: { users: AdminUser[] }) {
+export function UsersTable({ users: initial, organizations }: { users: AdminUser[]; organizations: { id: string; name: string; type: string }[] }) {
+  const router = useRouter();
+  const [orgId, setOrgId] = useState("");
+  const [credential, setCredential] = useState<Credential | null>(null);
   const toast = useToast();
   const [users, setUsers] = useState(initial);
   const [q, setQ] = useState("");
@@ -41,6 +47,12 @@ export function UsersTable({ users: initial }: { users: AdminUser[] }) {
     if (res.success) setUsers((xs) => xs.map((x) => (x.id === id ? { ...x, ...patch } : x)));
     else toast({ tone: "info", title: "Gagal menyimpan", body: res.error });
     return res.success;
+  };
+
+  const reset = async (u: AdminUser) => {
+    const res = await resetUserPassword(u.id);
+    if (res.success) setCredential(res.data);
+    else toast({ tone: "info", title: "Gagal mengatur ulang", body: res.error });
   };
 
   const toggleActive = async (u: AdminUser) => {
@@ -77,6 +89,7 @@ export function UsersTable({ users: initial }: { users: AdminUser[] }) {
                 <select id={`r-${u.id}`} value={u.role} onChange={(e) => void changeRole(u, e.target.value as PlatformRole)} className="h-11 rounded-full border border-edge bg-white px-4 text-sm text-deep">
                   {ROLES.map((r) => <option key={r}>{r}</option>)}
                 </select>
+                <Button size="sm" variant="ghost" onClick={() => void reset(u)} aria-label={`Atur ulang kata sandi ${u.name}`}>Reset sandi</Button>
                 <Button size="sm" variant="ghost" onClick={() => void toggleActive(u)} aria-label={u.active ? `Nonaktifkan ${u.name}` : `Aktifkan ${u.name}`}>
                   {u.active ? <><UserMinus className="size-4" aria-hidden /> Nonaktifkan</> : <><UserCheck className="size-4" aria-hidden /> Aktifkan</>}
                 </Button>
@@ -86,21 +99,27 @@ export function UsersTable({ users: initial }: { users: AdminUser[] }) {
         )}
       </div>
 
-      <Modal open={invite} onClose={() => setInvite(false)} title="Undang pengguna" description="Undangan dikirim lewat email, berlaku 7 hari."
+      <CredentialModal value={credential} onClose={() => setCredential(null)} />
+      <Modal open={invite} onClose={() => setInvite(false)} title="Undang pengguna" description="Akun langsung dibuat dengan kata sandi sementara."
         footer={<>
           <Button variant="ghost" onClick={() => setInvite(false)}>Batal</Button>
-          <Button state={state} disabled={!isEmail(email)} onClick={async () => {
-            setState("loading"); await fakeRequest(); setState("success"); await fakeRequest(400);
-            // TODO(backend): buat User + kirim email undangan.
-            setUsers((xs) => [{ id: `u-${Date.now()}`, name: email.split("@")[0]!.replace(/[._]/g, " "), email, role: newRole, org: "Menunggu undangan diterima", lastActive: "2026-12-21T10:00:00+07:00", active: true }, ...xs]);
-            setInvite(false); setState("idle");
-            toast({ title: "Undangan terkirim", body: `${email} sebagai ${newRole}.` });
-          }}><Mail className="size-5" aria-hidden /> Kirim undangan</Button>
+          <Button state={state} disabled={!isEmail(email) || ((newRole === "Perusahaan" || newRole === "Komunitas") && !orgId)} onClick={async () => {
+            setState("loading");
+            const res = await inviteUser({ email, role: ROLE_CODE[newRole], organizationId: orgId || undefined });
+            setState("idle");
+            if (!res.success) { toast({ tone: "info", title: "Gagal membuat akun", body: res.error }); return; }
+            const org = organizations.find((o) => o.id === orgId)?.name ?? "Platform";
+            setUsers((xs) => [...xs, { id: res.data.id, name: res.data.name, email: res.data.email, role: newRole, org, lastActive: new Date().toISOString(), active: true }]);
+            setInvite(false); setCredential(res.data); router.refresh();
+          }}><Mail className="size-5" aria-hidden /> Buat akun</Button>
         </>}
       >
         <div className="grid gap-4">
           <Field label="Email" error={emailErr}>{(a) => <input {...a} data-autofocus type="email" value={email} onChange={(e) => setEmail(e.target.value.trim())} placeholder="nama@email.com" className={inputClass(emailErr)} />}</Field>
-          <Field label="Peran" hint={ROLE_HINT[newRole]}>{(a) => <Select {...a} value={newRole} onChange={(e) => setNewRole(e.target.value as PlatformRole)}>{ROLES.map((r) => <option key={r}>{r}</option>)}</Select>}</Field>
+          <Field label="Peran" hint={ROLE_HINT[newRole]}>{(a) => <Select {...a} value={newRole} onChange={(e) => { setNewRole(e.target.value as PlatformRole); setOrgId(""); }}>{ROLES.map((r) => <option key={r}>{r}</option>)}</Select>}</Field>
+          {(newRole === "Perusahaan" || newRole === "Komunitas") && (
+            <Field label="Organisasi">{(a) => <Select {...a} value={orgId} onChange={(e) => setOrgId(e.target.value)}><option value="">Pilih organisasi</option>{organizations.filter((o) => o.type === newRole).map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</Select>}</Field>
+          )}
         </div>
       </Modal>
     </>

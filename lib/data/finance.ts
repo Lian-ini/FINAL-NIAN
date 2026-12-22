@@ -12,7 +12,7 @@ export async function listDisbursements(filter: { programIds?: string[] } = {}):
   cacheTag(DATA_TAG);
   const rows = await prisma.proposalMilestone.findMany({
     where: { proposal: { dealRooms: { some: { status: "COMMITTED" } }, ...(filter.programIds ? { id: { in: filter.programIds } } : {}) } },
-    include: { proposal: { include: { ...programInclude, fieldUpdates: { orderBy: { capturedAt: "desc" }, select: { id: true, title: true, caption: true, mediaUrl: true, capturedAt: true, verifierStatus: true, verifiedBy: true } } } } },
+    include: { proposal: { include: { ...programInclude, organization: { select: { name: true, contactName: true, memberCount: true, bankName: true, bankAccountNumber: true } }, fieldUpdates: { orderBy: { capturedAt: "desc" }, select: { id: true, title: true, caption: true, mediaUrl: true, capturedAt: true, verifierStatus: true, verifiedBy: true } } } } },
   });
   return rows.map((m): DisbursementView => {
     const updates = m.proposal.fieldUpdates;
@@ -22,6 +22,7 @@ export async function listDisbursements(filter: { programIds?: string[] } = {}):
       programId: m.proposalId,
       termin: `Termin ${m.sequenceNumber} · ${m.title}`,
       amount: decimal(m.amount),
+      bank: m.proposal.organization.bankName && m.proposal.organization.bankAccountNumber ? `${m.proposal.organization.bankName} •••• ${m.proposal.organization.bankAccountNumber.slice(-4)}` : null,
       status: m.status === "READY_FOR_CLAIM" && !verified.length ? "menunggu-verifikasi" : STATUS[m.status]!,
       evidence: updates.length,
       verifier: verified[0]?.verifiedBy ?? undefined,

@@ -1,15 +1,17 @@
 "use client";
 
+import { uploadFieldUpdate, verifyFieldUpdate } from "@/actions/platform";
+import { attachReceipt } from "@/actions/workspace";
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { CloudOff, CloudUpload, Check, RefreshCw } from "lucide-react";
 
 /**
- * Antrean offline sederhana (localStorage). Laporan disimpan dulu di perangkat,
- * lalu "dikirim" saat ada sinyal. TODO(backend): ganti flush() dengan POST ke API
- * (idealnya Background Sync di service worker) dan hapus item setelah respons 2xx.
+ * Antrean offline sederhana (localStorage). Data disimpan di perangkat,
+ * lalu dikirim ke server saat ada sinyal. Yang gagal tetap di antrean.
  */
-export type QueueItem = { id: string; kind: "laporan" | "verifikasi" | "kwitansi"; title: string; createdAt: string };
+export type QueueItem = { id: string; kind: "laporan" | "verifikasi" | "kwitansi"; title: string; createdAt: string; payload: unknown };
+const SEND = { laporan: uploadFieldUpdate, verifikasi: verifyFieldUpdate, kwitansi: attachReceipt };
 
 const KEY = "eg_offline_queue";
 const listeners = new Set<() => void>();
@@ -52,9 +54,14 @@ export function useSyncQueue() {
   const flush = useCallback(async () => {
     if (!navigator.onLine || read().length === 0) return;
     setSyncing(true);
-    await new Promise((r) => setTimeout(r, 1200)); // simulasi unggah
-    const n = read().length;
-    write([]);
+    let n = 0;
+    for (const item of read()) {
+      try {
+        if (!(await SEND[item.kind](item.payload)).success) continue;
+      } catch { continue; }
+      write(read().filter((x) => x.id !== item.id));
+      n++;
+    }
     setSyncing(false);
     setJustSynced(n);
     setTimeout(() => setJustSynced(0), 3500);

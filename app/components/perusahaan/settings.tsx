@@ -1,9 +1,11 @@
 "use client";
 
+import { useRouter } from "next/navigation";
+import { saveCompanySettings } from "@/actions/workspace";
 import { useState } from "react";
 import { SECTORS, SECTOR_KEYS } from "@/lib/domain/labels";
 import type { Company, Sector } from "@/lib/domain/types";
-import { maskRupiah } from "@/lib/format";
+import { maskRupiah, parseRupiah } from "@/lib/format";
 import { Chip } from "../ui/badge";
 import { Button, fakeRequest } from "../ui/button";
 import { Card } from "../ui/card";
@@ -17,12 +19,15 @@ const NOTIFS = [
   ["weekly", "Ringkasan AI mingguan (email Senin pagi)", false],
 ] as const;
 
-export function CompanySettings({ company }: { company: Company }) {
+type Preferences = { focus: string[]; notifications: Record<string, boolean> };
+
+export function CompanySettings({ company, preferences }: { company: Company; preferences: Preferences }) {
+  const router = useRouter();
   const toast = useToast();
   const [name, setName] = useState(company.name);
   const [budget, setBudget] = useState(maskRupiah(String(company.budget)));
-  const [focus, setFocus] = useState<Sector[]>(["mangrove", "reforestasi", "energi"]);
-  const [notif, setNotif] = useState<Record<string, boolean>>(Object.fromEntries(NOTIFS.map(([k, , v]) => [k, v])));
+  const [focus, setFocus] = useState<Sector[]>(preferences.focus as Sector[]);
+  const [notif, setNotif] = useState<Record<string, boolean>>({ ...Object.fromEntries(NOTIFS.map(([k, , v]) => [k, v])), ...preferences.notifications });
   const [state, setState] = useState<"idle" | "loading" | "success">("idle");
   const err = name.trim().length < 3 ? "Nama perusahaan minimal 3 huruf" : undefined;
 
@@ -32,9 +37,10 @@ export function CompanySettings({ company }: { company: Company }) {
       onSubmit={async (e) => {
         e.preventDefault();
         if (err) return;
-        setState("loading"); await fakeRequest(); setState("success");
-        // TODO(backend): simpan ke Organization (profil, fokus SDG, anggaran tahunan, preferensi notifikasi).
-        toast({ title: "Pengaturan disimpan" });
+        setState("loading");
+        const res = await saveCompanySettings({ name: name.trim(), budget: parseRupiah(budget), focus, notifications: notif });
+        if (!res.success) { setState("idle"); toast({ tone: "info", title: "Gagal menyimpan", body: res.error }); return; }
+        setState("success"); toast({ title: "Pengaturan disimpan" }); router.refresh();
         await fakeRequest(1200); setState("idle");
       }}
     >

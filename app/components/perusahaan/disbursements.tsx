@@ -47,7 +47,7 @@ function ReleaseModal({ d, onClose, onDone }: { d: DisbursementView | null; onCl
         <div className="grid gap-4">
           <div className="grid gap-3 rounded-2xl bg-tint p-4 sm:grid-cols-2">
             <div><p className="text-xs text-mute">Nominal</p><p className="num font-display text-2xl font-bold text-deep">{idr(d.amount)}</p><p className="text-sm text-deep-2">{d.termin}</p></div>
-            <div><p className="text-xs text-mute">Penerima</p><p className="font-semibold text-deep">{p.community}</p><p className="num text-sm text-deep-2">BRI ••••&nbsp;4821 · a.n. {p.leader.replace(/^(Ibu|Pak) /, "")}</p></div>
+            <div><p className="text-xs text-mute">Penerima</p><p className="font-semibold text-deep">{p.community}</p><p className="num text-sm text-deep-2">{d.bank ?? "Rekening belum didaftarkan"} · ketua {p.leader}</p></div>
           </div>
           <div className="rounded-2xl border border-leaf/30 bg-mint/40 p-4">
             <p className="flex items-center gap-2 font-semibold text-deep"><BadgeCheck className="size-5 text-leaf" aria-hidden /> Bukti terverifikasi oleh {d.verifier}</p>

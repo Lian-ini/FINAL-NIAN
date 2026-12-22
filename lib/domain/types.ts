@@ -83,7 +83,7 @@ export type Disbursement = {
 
 /** Bukti foto yang ditautkan ke sebuah pencairan. */
 export type EvidenceRef = { activityId: string; title: string; photo: string };
-export type DisbursementView = Disbursement & { program: Program; evidenceItems: EvidenceRef[] };
+export type DisbursementView = Disbursement & { bank: string | null; program: Program; evidenceItems: EvidenceRef[] };
 
 export type MoneyItem = { id: string; kind: "masuk" | "keluar"; label: string; amount: number; at: string; receipt?: boolean };
 
@@ -131,7 +131,7 @@ export type Task = {
   status: "baru" | "berjalan" | "selesai";
 };
 
-export type TaskView = Task & { program: Program };
+export type TaskView = Task & { program: Program; reviewed?: boolean };
 
 export type VerificationRecord = { id: string; program: string; at: string; result: "terverifikasi" | "perlu-perbaikan"; minutes: number };
 

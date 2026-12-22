@@ -105,32 +105,38 @@ npm run lint && npm run typecheck && npm run build
 ## 4. Deploy: Supabase + Vercel
 
 ### 4.1 Supabase (database)
-1. Buat project di [supabase.com](https://supabase.com). PostgreSQL Supabase mendukung ekstensi **PostGIS** — migration `0001_init_postgis` menjalankan `CREATE EXTENSION IF NOT EXISTS postgis`.
-2. Ambil dua connection string dari **Connect** dialog:
-   - `DATABASE_URL` → **Transaction pooler** (port `6543`, tambahkan `?pgbouncer=true&sslmode=require`) — dipakai aplikasi saat runtime di Vercel.
-   - `DIRECT_URL` → **Direct connection** (port `5432`) — dipakai Prisma untuk migration.
-3. Jalankan migration + seed **sekali** dari mesin lokal (jangan dari build Vercel):
+1. Buat project di [supabase.com](https://supabase.com), region **Southeast Asia (Singapore)**. Simpan database password-nya.
+2. Klik **Connect**, lalu salin dua connection string (ganti `[YOUR-PASSWORD]`; password yang mengandung simbol harus di-URL-encode):
+   - `DATABASE_URL` → **Transaction pooler** (port `6543`), tambahkan `?pgbouncer=true&connection_limit=1&sslmode=require`.
+   - `DIRECT_URL` → **Session pooler** (port `5432`), tambahkan `?sslmode=require`. Jangan pakai "Direct connection": hanya IPv6.
+3. Buat tabel dan isi data demo **sekali** dari komputer lokal:
 
 ```bash
-DATABASE_URL="…" DIRECT_URL="…" npx prisma migrate deploy
-DATABASE_URL="…" DIRECT_URL="…" npm run db:seed
+export DATABASE_URL="<session pooler, port 5432>"
+export DIRECT_URL="$DATABASE_URL"
+npx prisma migrate deploy
+npx prisma db seed
+unset DATABASE_URL DIRECT_URL
 ```
 
 ### 4.2 Vercel (aplikasi)
-1. Import repository GitHub Anda ke Vercel (framework Next.js terdeteksi otomatis; `postinstall` menjalankan `prisma generate`).
-2. Tambahkan Environment Variables (Production & Preview):
+1. **Add New → Project**, lalu import repository GitHub ini. Vercel otomatis memakai script `vercel-build` (generate, migrate, build).
+2. Isi Environment Variables sebelum menekan Deploy:
 
 | Variable | Nilai |
 |---|---|
-| `DATABASE_URL` | string pooler Supabase (port 6543, `pgbouncer=true`) |
-| `DIRECT_URL` | string direct connection Supabase (port 5432) |
-| `AUTH_SECRET` | `openssl rand -base64 32` |
-| `AUTH_URL` | URL publik aplikasi, mis. `https://jaga-lestari.vercel.app` |
+| `DATABASE_URL` | Transaction pooler (port 6543) |
+| `DIRECT_URL` | Session pooler (port 5432) |
+| `AUTH_SECRET` | hasil `openssl rand -base64 32` |
+| `NEXT_PUBLIC_SHOW_DEMO_ACCOUNTS` | `true` untuk tombol akun demo, `false` untuk menyembunyikan |
 
-3. Deploy. `/robots.txt` & sitemap otomatis tersedia.
+3. Deploy. Region fungsi sudah diset ke Singapore di `vercel.json`.
+
+> Kata sandi akun demo tertulis di kode, termasuk super admin. Siapa pun yang tahu alamat situs bisa masuk dan mengubah data. Setelah penjurian, ganti kata sandinya atau hapus akun demo.
 
 ### 4.3 Keterbatasan prototipe (sampaikan apa adanya ke juri)
-- **Upload file** (dokumen KYB & foto lapangan) saat ini ke filesystem lokal (`.private-uploads/`, `public/uploads/`) — di Vercel filesystem bersifat ephemeral. Sebelum production, pindahkan ke **Supabase Storage** (bucket privat untuk dokumen, publik untuk foto terverifikasi) dan simpan URL/path-nya di kolom yang sama.
+- **Unggahan** disimpan di database (maks. 4 MB per berkas). Cukup untuk prototipe; untuk skala besar pindahkan ke object storage.
+- **Email** belum ada: undangan dan reset sandi memakai kata sandi sementara yang diteruskan manual.
 - **Escrow & invoice** masih simulasi ledger (referensi `DEP-/FEE-/DIS-…`); integrasi payment gateway/VA + pajak menyusul pada fase scale.
 - **AI Polisher** rule-based lokal (tanpa provider LLM) agar demo tidak bergantung API key; dapat diganti panggilan LLM dengan prompt yang sama.
 - Reminder WhatsApp/email & background worker digantikan hitung-ulang matching sinkron (memadai untuk skala prototipe).

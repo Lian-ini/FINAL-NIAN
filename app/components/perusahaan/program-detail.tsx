@@ -1,14 +1,16 @@
 "use client";
 
+import { useRouter } from "next/navigation";
+import { sendProgramMessage } from "@/actions/workspace";
 import Link from "next/link";
 import { useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { BadgeCheck, Camera, MapPin, MessageSquare, Send, ShieldCheck, Users } from "lucide-react";
 import { PROGRAM_STAGES } from "@/lib/domain/labels";
 import type { ActivityView, Program } from "@/lib/domain/types";
 import { dateTime, idr, idrShort, relTime } from "@/lib/format";
-import { Illustrative, StatusBadge } from "../ui/badge";
+import { StatusBadge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { Card, CardHead } from "../ui/card";
 import { DemoMap } from "../ui/demo-map";
@@ -18,20 +20,16 @@ import { Term, TERMIN_TIP } from "../ui/tabs";
 import { SectorPhoto, SectorTag } from "../domain/sector";
 import { useToast } from "../ui/toast";
 
-const RAB = [["Bibit & material", 0.4], ["Upah lokal", 0.3], ["Logistik", 0.15], ["Monitoring", 0.1], ["Administrasi", 0.05]] as const;
+type Msg = { id: string; who: string; role: string; text: string; at: string; mine?: boolean };
+type Thread = { messages: Msg[]; budget: { kategori: string; Anggaran: number }[] };
 
-type Msg = { id: number; who: string; role: string; text: string; at: string; mine?: boolean };
-
-export function ProgramDetail({ program: p, activities: acts }: { program: Program; activities: ActivityView[] }) {
+export function ProgramDetail({ program: p, activities: acts, thread }: { program: Program; activities: ActivityView[]; thread: Thread }) {
+  const router = useRouter();
   const toast = useToast();
   const photos = acts.flatMap((a) => a.photos.map((src) => ({ src, a })));
   const reports = acts.filter((a) => a.verifier);
   const ratio = p.spent / p.budget;
-  const chart = RAB.map(([k, share], i) => ({ kategori: k, Anggaran: Math.round(p.budget * share), Realisasi: Math.round(p.budget * share * ratio * [1.08, 0.96, 1.1, 0.7, 0.9][i]!) }));
-  const [msgs, setMsgs] = useState<Msg[]>([
-    { id: 1, who: p.leader, role: p.community, text: "Penanaman blok B selesai hari ini. Foto sudah kami unggah lewat WhatsApp.", at: p.lastActivityAt },
-    { id: 2, who: "Rizky Pratama", role: "Verifikator lapangan", text: "Terima kasih, Bu. Saya jadwalkan kunjungan besok pagi pukul 08.00.", at: "2026-12-21T09:10:00+07:00" },
-  ]);
+  const [msgs, setMsgs] = useState<Msg[]>(thread.messages);
   const [draft, setDraft] = useState("");
 
   return (
@@ -66,17 +64,15 @@ export function ProgramDetail({ program: p, activities: acts }: { program: Progr
 
       <div className="grid grid-cols-[minmax(0,1fr)] gap-6 xl:grid-cols-2">
         <Card as="section" className="p-5 sm:p-6">
-          <CardHead title="Anggaran vs realisasi" hint={`${Math.round(ratio * 100)}% anggaran terpakai`} action={<Illustrative />} />
-          <div className="mt-4 h-72" role="img" aria-label="Grafik batang anggaran dibandingkan realisasi per kategori">
+          <CardHead title="Rincian anggaran" hint={`${Math.round(ratio * 100)}% anggaran terpakai`}  />
+          <div className="mt-4 h-72" role="img" aria-label="Grafik batang anggaran per kategori">
             <ResponsiveContainer>
-              <BarChart data={chart} margin={{ left: 0, right: 8, top: 8 }} barGap={4}>
+              <BarChart data={thread.budget} margin={{ left: 0, right: 8, top: 8 }} barGap={4}>
                 <CartesianGrid vertical={false} stroke="#E5EFE8" />
                 <XAxis dataKey="kategori" tick={{ fontSize: 11, fill: "#5D7268" }} tickLine={false} axisLine={false} interval={0} />
                 <YAxis tickFormatter={(v: number) => idrShort(v).replace("Rp ", "")} tick={{ fontSize: 11, fill: "#5D7268" }} tickLine={false} axisLine={false} width={52} />
                 <Tooltip formatter={(v) => idr(Number(v))} cursor={{ fill: "#F3FAF5" }} contentStyle={{ borderRadius: 12, border: "1px solid #E5EFE8" }} />
-                <Legend iconType="circle" wrapperStyle={{ fontSize: 12 }} />
-                <Bar dataKey="Anggaran" fill="#DCFCE7" stroke="#16A34A" radius={[6, 6, 0, 0]} />
-                <Bar dataKey="Realisasi" fill="#16A34A" radius={[6, 6, 0, 0]} />
+                <Bar dataKey="Anggaran" fill="#16A34A" radius={[6, 6, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -124,20 +120,23 @@ export function ProgramDetail({ program: p, activities: acts }: { program: Progr
                 <motion.li key={m.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className={`max-w-[85%] rounded-2xl p-3 ${m.mine ? "ml-auto rounded-tr-sm bg-mint" : "rounded-tl-sm bg-tint"}`}>
                   <p className="text-xs font-semibold text-deep">{m.who} <span className="font-normal text-mute">· {m.role}</span></p>
                   <p className="mt-1 text-sm text-deep">{m.text}</p>
-                  <p className="mt-1 text-right text-[11px] text-mute">{m.mine ? "baru saja" : relTime(m.at)}</p>
+                  <p className="mt-1 text-right text-[11px] text-mute">{relTime(m.at)}</p>
                 </motion.li>
               ))}
             </AnimatePresence>
           </ol>
           <form
             className="mt-4 flex gap-2"
-            onSubmit={(e) => {
+            onSubmit={async (e) => {
               e.preventDefault();
-              if (!draft.trim()) return;
-              // Pembaruan optimistis. TODO(backend): simpan ke DealMessage / thread program.
-              setMsgs((xs) => [...xs, { id: Date.now(), who: "Dewi Lestari", role: "Tim CSR", text: draft.trim(), at: "", mine: true }]);
+              const text = draft.trim();
+              if (!text) return;
+              const res = await sendProgramMessage({ programId: p.id, message: text });
+              if (!res.success) { toast({ tone: "info", title: "Pesan gagal terkirim", body: res.error }); return; }
+              setMsgs((xs) => [...xs, { id: res.data.id, who: "Anda", role: "Tim CSR", text, at: new Date().toISOString(), mine: true }]);
               setDraft("");
-              toast({ title: "Pesan terkirim", body: `${p.leader} akan menerima notifikasi WhatsApp.` });
+              router.refresh();
+              toast({ title: "Pesan terkirim", body: "Komunitas melihatnya di notifikasi." });
             }}
           >
             <label htmlFor="pesan" className="sr-only">Tulis pesan</label>

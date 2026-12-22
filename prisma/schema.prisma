@@ -113,6 +113,8 @@ model User {
   role Role @default(COMMUNITY_ADMIN)
   organizationId String
   isActive Boolean @default(true)
+  /// Peran di tim perusahaan: Admin | Approver | Viewer (null = diturunkan dari urutan bergabung).
+  teamRole String?
   createdAt DateTime @default(now())
   organization Organization @relation(fields: [organizationId], references: [id])
   messages DealMessage[]
@@ -137,6 +139,9 @@ model Organization {
   contactName String @default("")
   phone String @default("")
   memberCount Int @default(0)
+  csrBudget Decimal? @db.Decimal(18, 2)
+  focusSectors String[] @default([])
+  notificationPrefs Json?
   createdAt DateTime @default(now())
   users User[]
   documents VerificationDocument[]
@@ -387,3 +392,19 @@ model AuditLog {
   organization Organization? @relation(fields: [organizationId], references: [id])
 }
 
+
+/// Berkas unggahan disimpan di database supaya berjalan di hosting tanpa disk (Vercel).
+model StoredFile {
+  id String @id @default(cuid())
+  organizationId String?
+  mimeType String
+  data Bytes
+  isPrivate Boolean @default(false)
+  createdAt DateTime @default(now())
+}
+
+model PlatformSetting {
+  id String @id @default("platform")
+  data Json
+  updatedAt DateTime @updatedAt
+}

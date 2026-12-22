@@ -96,3 +96,18 @@ export async function listCandidates(companyOrgId: string | null): Promise<Candi
     };
   }).sort((a, b) => b.score - a.score);
 }
+
+/** Diskusi program (DealMessage) dan rincian anggaran (RAB) dari database. */
+export async function getProgramThread(programId: string) {
+  "use cache";
+  cacheTag(DATA_TAG);
+  const [messages, rab] = await Promise.all([
+    prisma.dealMessage.findMany({ where: { dealRoom: { proposalId: programId } }, orderBy: { createdAt: "asc" }, take: 100, include: { sender: { select: { name: true, role: true } } } }),
+    prisma.proposalRABItem.findMany({ where: { proposalId: programId } }),
+  ]);
+  const ROLE: Record<string, string> = { COMPANY_PIC: "Tim CSR", COMMUNITY_ADMIN: "Komunitas", FIELD_VERIFIER: "Verifikator", SUPER_ADMIN: "Admin" };
+  return {
+    messages: messages.map((m) => ({ id: m.id, who: m.sender.name, role: ROLE[m.sender.role]!, text: m.message, at: m.createdAt.toISOString(), mine: m.sender.role === "COMPANY_PIC" })),
+    budget: rab.map((r) => ({ kategori: r.itemName, Anggaran: r.subtotal.toNumber() })),
+  };
+}

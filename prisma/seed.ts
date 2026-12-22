@@ -1,5 +1,3 @@
-import { mkdir, writeFile } from "node:fs/promises";
-import { join } from "node:path";
 import { Prisma, PrismaClient, OrganizationType, Role, VerificationTier, SiteType, ClimateCategory, ProposalStatus, MandateStatus, RABCategory, LedgerEntryType, DealStatus, ReviewStatus, DocumentType, MilestoneStatus, DisbursementStatus, FieldVerificationStatus } from "@prisma/client";
 import { hash } from "bcryptjs";
 import { seedDashboard } from "./seed-dashboard";
@@ -110,13 +108,11 @@ async function main(): Promise<void> {
     { id: "demo-doc-domisili-banyuasin", file: "22222222-2222-2222-2222-222222222222.pdf", organizationId: banyuasinOrg.id, docType: DocumentType.SURAT_DOMISILI },
     { id: "demo-doc-tugas-pic", file: "33333333-3333-3333-3333-333333333333.pdf", organizationId: energy.id, docType: DocumentType.SURAT_TUGAS_PIC },
   ];
-  try {
-    const dir = join(process.cwd(), ".private-uploads");
-    await mkdir(dir, { recursive: true });
-    for (const doc of demoDocs) await writeFile(join(dir, doc.file), "%PDF-1.4\n% Jaga Lestari demo verification document (local seed)\n%%EOF", { flag: "w" });
-  } catch { /* non-fatal: document rows still seed for Supabase/Vercel */ }
   for (const doc of demoDocs) {
-    await prisma.verificationDocument.upsert({ where: { id: doc.id }, update: {}, create: { id: doc.id, organizationId: doc.organizationId, docType: doc.docType, fileUrl: doc.file, mimeType: "application/pdf", status: ReviewStatus.PENDING } });
+    const bytes = new TextEncoder().encode("%PDF-1.4\n% Jaga Lestari demo verification document\n%%EOF");
+    await prisma.storedFile.upsert({ where: { id: doc.id }, update: {}, create: { id: doc.id, organizationId: doc.organizationId, mimeType: "application/pdf", data: bytes, isPrivate: true } });
+    const fileUrl = `/api/files/${doc.id}`;
+    await prisma.verificationDocument.upsert({ where: { id: doc.id }, update: { fileUrl }, create: { id: doc.id, organizationId: doc.organizationId, docType: doc.docType, fileUrl, mimeType: "application/pdf", status: ReviewStatus.PENDING } });
   }
 
   // --- Landing showcase: cover images + locations for the original 3 proposals ---

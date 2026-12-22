@@ -1,10 +1,11 @@
 "use client";
 
+import { useRouter } from "next/navigation";
+import { attachReceipt } from "@/actions/workspace";
 import { useState } from "react";
 import { ArrowDownLeft, ArrowUpRight, Camera, Check, Receipt } from "lucide-react";
 import type { MoneyItem } from "@/lib/domain/types";
 import { dateShort, idr, idrShort } from "@/lib/format";
-import { Illustrative } from "../ui/badge";
 import { Modal } from "../ui/overlay";
 import { PhotoUpload, type UploadedPhoto } from "../ui/photo-upload";
 import { Button, fakeRequest } from "../ui/button";
@@ -13,6 +14,7 @@ import { SyncBar, enqueue } from "../ui/offline";
 
 export function MoneyTimeline({ items: initial }: { items: MoneyItem[] }) {
   const toast = useToast();
+  const router = useRouter();
   const [items, setItems] = useState<MoneyItem[]>(initial);
   const [target, setTarget] = useState<MoneyItem | null>(null);
   const [photos, setPhotos] = useState<UploadedPhoto[]>([]);
@@ -25,7 +27,7 @@ export function MoneyTimeline({ items: initial }: { items: MoneyItem[] }) {
     <div className="grid gap-5">
       <SyncBar />
       <section aria-label="Ringkasan dana" className="rounded-[24px] bg-gradient-to-br from-leaf to-leaf-dark p-6 text-white shadow-cta">
-        <div className="flex items-start justify-between"><p className="text-white/85">Sisa dana kelompok</p><span className="rounded-full bg-white/20 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wider">Ilustrasi</span></div>
+        <div className="flex items-start justify-between"><p className="text-white/85">Sisa dana kelompok</p></div>
         <p className="num mt-1 font-display text-4xl font-bold">{idr(inn - out)}</p>
         <div className="mt-4 grid grid-cols-2 gap-3 text-sm">
           <p className="rounded-2xl bg-white/15 p-3"><span className="block text-white/80">Diterima</span><span className="num font-display text-lg font-bold">{idrShort(inn)}</span></p>
@@ -34,7 +36,7 @@ export function MoneyTimeline({ items: initial }: { items: MoneyItem[] }) {
       </section>
 
       <section aria-label="Riwayat dana">
-        <div className="mb-3 flex items-center justify-between"><h2 className="font-display text-xl font-bold text-deep">Riwayat</h2><Illustrative /></div>
+        <div className="mb-3 flex items-center justify-between"><h2 className="font-display text-xl font-bold text-deep">Riwayat</h2></div>
         <ol className="relative grid gap-3 before:absolute before:bottom-4 before:left-6 before:top-4 before:w-0.5 before:bg-edge">
           {sorted.map((m) => (
             <li key={m.id} className="relative flex gap-3">
@@ -65,13 +67,18 @@ export function MoneyTimeline({ items: initial }: { items: MoneyItem[] }) {
         description={target ? `${target.label} · ${idr(target.amount)}` : undefined}
         footer={<Button block size="lg" state={state} disabled={!photos.length || photos.some((p) => p.progress < 100)} onClick={async () => {
           if (!target) return;
-          setState("loading"); await fakeRequest(800);
-          if (!navigator.onLine) enqueue({ kind: "kwitansi", title: target.label });
-          // TODO(backend): unggah kwitansi ke penyimpanan + tautkan ke pengeluaran.
+          setState("loading");
+          const payload = { expenseId: target.id, images: photos.flatMap((p) => (p.dataUrl ? [p.dataUrl] : [])) };
+          const queued = !navigator.onLine;
+          if (queued) enqueue({ kind: "kwitansi", title: target.label, payload });
+          else {
+            const res = await attachReceipt(payload);
+            if (!res.success) { setState("idle"); toast({ tone: "info", title: "Gagal menyimpan", body: res.error }); return; }
+          }
           setState("success"); await fakeRequest(400);
-          setItems((xs) => xs.map((x) => (x.id === target.id ? { ...x, receipt: true } : x)));
+          if (!queued) { setItems((xs) => xs.map((x) => (x.id === target.id ? { ...x, receipt: true } : x))); router.refresh(); }
           setTarget(null); setState("idle");
-          toast({ title: "Kwitansi tersimpan", body: "Pendana bisa melihatnya di jejak dana." });
+          toast({ title: queued ? "Disimpan di perangkat" : "Kwitansi tersimpan", body: queued ? "Terkirim saat ada sinyal." : "Pendana bisa melihatnya di jejak dana." });
         }}><Receipt className="size-5" aria-hidden /> Simpan kwitansi</Button>}
       >
         <PhotoUpload value={photos} onChange={setPhotos} max={2} big />

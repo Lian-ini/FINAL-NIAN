@@ -6,6 +6,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { ArrowLeft, ArrowRight, Building2, Check, CloudCheck, LocateFixed, Plus, ShieldCheck, Trash2, Users } from "lucide-react";
 import { SECTORS, SECTOR_KEYS } from "@/lib/domain/labels";
 import type { Sector } from "@/lib/domain/types";
+import { completeOnboarding } from "@/actions/workspace";
 import { isEmail } from "@/lib/validate";
 import { Button, fakeRequest } from "../ui/button";
 import { Chip } from "../ui/badge";
@@ -16,12 +17,11 @@ import { WizardProgress } from "../ui/progress";
 import { SproutMark } from "../ui/sprout";
 import { SECTOR_ICON } from "../domain/sector";
 type DemoRole = "perusahaan" | "komunitas" | "verifikator";
-// Profil onboarding belum disimpan ke database. Setelah selesai, pengguna membuat akun
-// (perusahaan/komunitas) atau masuk (verifikator diundang admin). TODO(backend): simpan profil.
+// Di langkah terakhir akun dan profil disimpan ke database (completeOnboarding).
 const AFTER: Record<DemoRole, { href: string; label: string }> = {
-  perusahaan: { href: "/register", label: "Buat akun & mulai" },
-  komunitas: { href: "/register", label: "Buat akun & mulai" },
-  verifikator: { href: "/login", label: "Masuk untuk mulai" },
+  perusahaan: { href: "/login", label: "Masuk ke akun" },
+  komunitas: { href: "/login", label: "Masuk ke akun" },
+  verifikator: { href: "/", label: "Kembali ke beranda" },
 };
 
 type Data = Record<string, unknown>;
@@ -206,6 +206,40 @@ const FLOWS: Record<DemoRole, StepDef[]> = {
   ],
 };
 
+const ACCOUNT_STEP: StepDef = {
+  title: "Buat akun", hint: "Dipakai untuk masuk ke Jaga Lestari.",
+  validate: (d) => ({ ...(isEmail(str(d, "email")) ? {} : { email: "Format email belum benar" }), ...(str(d, "password").length >= 10 ? {} : { password: "Minimal 10 karakter" }) }),
+  render: (d, set, e) => (
+    <div className="grid gap-4">
+      <Field label="Email" error={e.email}>{(a) => <input {...a} type="email" autoComplete="email" value={str(d, "email")} onChange={(x) => set("email", x.target.value.trim())} className={inputClass(e.email)} />}</Field>
+      <Field label="Kata sandi" error={e.password} hint="Minimal 10 karakter">{(a) => <input {...a} type="password" autoComplete="new-password" value={str(d, "password")} onChange={(x) => set("password", x.target.value)} className={inputClass(e.password)} />}</Field>
+    </div>
+  ),
+};
+for (const steps of Object.values(FLOWS)) steps.push(ACCOUNT_STEP);
+
+const dataUrls = (d: Data, k: string) => ((d[k] as UploadedPhoto[] | undefined) ?? []).flatMap((p) => (p.dataUrl ? [p.dataUrl] : []));
+
+/** Jawaban wizard → masukan server. */
+function toPayload(role: DemoRole, d: Data) {
+  const sectorKey = (label: string) => SECTOR_KEYS.find((s) => SECTORS[s].label === label)!;
+  const team = ((d.team as Array<{ email: string; role: "Admin" | "Approver" | "Viewer" }> | undefined) ?? []).filter((t) => isEmail(t.email));
+  return {
+    role,
+    email: str(d, "email"),
+    password: str(d, "password"),
+    personName: str(d, role === "perusahaan" ? "pic" : role === "komunitas" ? "leader" : "name"),
+    organizationName: str(d, role === "perusahaan" ? "company" : "group"),
+    phone: str(d, "phone"),
+    members: role === "komunitas" ? ((d.members as number | undefined) ?? 20) : 0,
+    description: [str(d, "village"), str(d, "province"), str(d, "industry"), str(d, "org"), arr(d, "regions").join(", "), arr(d, "sdgs").join(", ")].filter(Boolean).join(" · "),
+    budget: Number(str(d, "budget").replace(/\D/g, "")) || 0,
+    focus: (role === "perusahaan" ? arr(d, "sectors") : role === "komunitas" ? arr(d, "acts") : arr(d, "skills")).map(sectorKey),
+    team,
+    documents: dataUrls(d, role === "verifikator" ? "id" : "docs"),
+  };
+}
+
 function LocateButton({ onLocate }: { onLocate: (p: [number, number]) => void }) {
   const [state, setState] = useState<"idle" | "loading" | "success">("idle");
   return (
@@ -238,6 +272,8 @@ export function Onboarding() {
   const [done, setDone] = useState(false);
   const [busy, setBusy] = useState<"idle" | "loading" | "success">("idle");
   const [dir, setDir] = useState(1);
+  const [failure, setFailure] = useState<string | null>(null);
+  const [invited, setInvited] = useState<{ email: string; password: string }[]>([]);
   const flow = useMemo(() => (role ? FLOWS[role] : []), [role]);
   const key = role ? `eg_onboarding_${role}` : null;
 
@@ -259,7 +295,7 @@ export function Onboarding() {
   useEffect(() => {
     if (!key || done) return;
     const t = setTimeout(() => {
-      const plain = Object.fromEntries(Object.entries(data).filter(([, v]) => !(Array.isArray(v) && v[0] && typeof v[0] === "object" && "url" in (v[0] as object))));
+      const plain = Object.fromEntries(Object.entries(data).filter(([k, v]) => k !== "password" && !(Array.isArray(v) && v[0] && typeof v[0] === "object" && "url" in (v[0] as object))));
       try { localStorage.setItem(key, JSON.stringify({ data: plain, step })); setSavedAt(new Date().toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })); } catch { /* penuh */ }
     }, 400);
     return () => clearTimeout(t);
@@ -273,8 +309,11 @@ export function Onboarding() {
     if (Object.values(errs).some(Boolean)) return;
     setDir(1);
     if (step < flow.length - 1) { setStep(step + 1); return; }
-    // TODO(backend): simpan profil lewat registerOrganization / endpoint onboarding.
-    setBusy("loading"); await fakeRequest(900); setBusy("success"); await fakeRequest(400);
+    setBusy("loading"); setFailure(null);
+    const res = await completeOnboarding(toPayload(role!, data));
+    if (!res.success) { setBusy("idle"); setFailure(res.error); return; }
+    setInvited(res.data.invited);
+    setBusy("success"); await fakeRequest(400);
     if (key) localStorage.removeItem(key);
     setDone(true);
   };
@@ -286,8 +325,14 @@ export function Onboarding() {
         <SproutMark size={120} />
         <motion.h1 initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.8 }} className="mt-6 font-display text-[32px] font-bold tracking-[-.03em] text-deep">Selamat datang!</motion.h1>
         <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 1 }} className="mt-2 max-w-sm text-deep-2">
-          {role === "komunitas" ? "Profil kelompok sudah siap. Langkah berikutnya: laporkan kegiatan pertama atau ajukan pendanaan." : role === "perusahaan" ? "Fokus CSR tersimpan. AI sedang mencocokkan inisiatif untuk Anda." : "Profil terkirim. Tim kami memeriksa identitas Anda dalam 1×24 jam."}
+          {role === "komunitas" ? "Akun kelompok sudah dibuat. Masuk, lalu ajukan pendanaan." : role === "perusahaan" ? "Akun dan fokus CSR tersimpan. Masuk untuk melihat inisiatif." : "Pendaftaran tersimpan. Akun aktif setelah admin memeriksa identitas Anda."}
         </motion.p>
+        {invited.length > 0 && (
+          <div className="mt-6 w-full max-w-sm rounded-2xl bg-tint p-4 text-left text-sm">
+            <p className="font-semibold text-deep">Akun tim (catat sekarang, hanya tampil sekali)</p>
+            {invited.map((m) => <p key={m.email} className="num mt-2 select-all text-deep-2">{m.email} · {m.password}</p>)}
+          </div>
+        )}
         <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 1.2 }} className="mt-8 w-full max-w-xs">
           <Button size="lg" block onClick={() => router.push(AFTER[role].href)} data-autofocus>{AFTER[role].label} <ArrowRight className="size-5" aria-hidden /></Button>
         </motion.div>
@@ -332,6 +377,7 @@ export function Onboarding() {
         </AnimatePresence>
       </div>
 
+      {failure && <p role="alert" className="mt-4 rounded-2xl border border-bad/30 bg-bad-soft px-4 py-3 text-sm font-semibold text-bad">{failure}</p>}
       <div className="mt-5 flex gap-3">
         <Button variant="outline" size="lg" onClick={back}><ArrowLeft className="size-5" aria-hidden /> Kembali</Button>
         <Button size="lg" block state={busy} onClick={() => void next()}>

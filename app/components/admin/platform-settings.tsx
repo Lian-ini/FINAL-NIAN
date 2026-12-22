@@ -1,32 +1,30 @@
 "use client";
 
+import { savePlatformSettings } from "@/actions/workspace";
+import type { PlatformRules } from "@/lib/settings";
 import { useState } from "react";
 import { Save } from "lucide-react";
-import { Button, fakeRequest } from "../ui/button";
+import { Button } from "../ui/button";
 import { Card } from "../ui/card";
 import { NumberStepper } from "../ui/inputs";
 import { Modal } from "../ui/overlay";
 import { useToast } from "../ui/toast";
 
-type S = { radius: number; gap: number; fee: number; approvals: number; signature: boolean; satellite: boolean; offline: boolean };
-const INIT: S = { radius: 500, gap: 10, fee: 3, approvals: 1, signature: true, satellite: false, offline: true };
+type S = PlatformRules;
 
-const NUMBERS: Array<{ k: "radius" | "gap" | "fee" | "approvals"; label: string; hint: string; unit: string; step: number; min: number; max: number }> = [
+const NUMBERS: Array<{ k: "radius" | "gap" | "fee"; label: string; hint: string; unit: string; step: number; min: number; max: number }> = [
   { k: "radius", label: "Radius check-in verifikator", hint: "Seberapa dekat petugas harus berada dari titik program agar bisa mulai memeriksa.", unit: "meter", step: 50, min: 100, max: 2000 },
   { k: "gap", label: "Batas selisih hitungan", hint: "Bila hitungan petugas berbeda lebih dari angka ini dengan laporan komunitas, laporan ditandai otomatis.", unit: "persen", step: 1, min: 1, max: 50 },
-  { k: "fee", label: "Biaya platform", hint: "Persentase dari setiap pencairan untuk operasional verifikasi.", unit: "persen", step: 1, min: 0, max: 10 },
-  { k: "approvals", label: "Jumlah persetujuan pencairan", hint: "Berapa orang approver perusahaan yang harus menyetujui sebelum dana cair.", unit: "orang", step: 1, min: 1, max: 3 },
+  { k: "fee", label: "Biaya platform", hint: "Persentase dari setiap komitmen pendanaan untuk operasional verifikasi.", unit: "persen", step: 1, min: 0, max: 10 },
 ];
-const TOGGLES: Array<{ k: "signature" | "satellite" | "offline"; label: string; hint: string }> = [
+const TOGGLES: Array<{ k: "signature"; label: string; hint: string }> = [
   { k: "signature", label: "Wajib tanda tangan ketua kelompok", hint: "Verifikasi tidak bisa dikirim tanpa tanda tangan di lokasi." },
-  { k: "satellite", label: "Cek citra satelit otomatis", hint: "Bandingkan tutupan lahan sebelum dan sesudah (butuh layanan berbayar)." },
-  { k: "offline", label: "Izinkan laporan offline", hint: "Komunitas & verifikator bisa menyimpan laporan saat tidak ada sinyal." },
 ];
 
-export function PlatformSettings() {
+export function PlatformSettings({ initial }: { initial: S }) {
   const toast = useToast();
-  const [s, setS] = useState<S>(INIT);
-  const [saved, setSaved] = useState<S>(INIT);
+  const [s, setS] = useState<S>(initial);
+  const [saved, setSaved] = useState<S>(initial);
   const [confirm, setConfirm] = useState(false);
   const [state, setState] = useState<"idle" | "loading" | "success">("idle");
   const changes = (Object.keys(s) as Array<keyof S>).filter((k) => s[k] !== saved[k]);
@@ -65,8 +63,9 @@ export function PlatformSettings() {
         footer={<>
           <Button variant="ghost" onClick={() => setConfirm(false)}>Batal</Button>
           <Button state={state} onClick={async () => {
-            setState("loading"); await fakeRequest(); setState("success"); await fakeRequest(400);
-            // TODO(backend): simpan PlatformSetting + AuditLog.
+            setState("loading");
+            const res = await savePlatformSettings(s);
+            if (!res.success) { setState("idle"); toast({ tone: "info", title: "Gagal menyimpan", body: res.error }); return; }
             setSaved(s); setConfirm(false); setState("idle");
             toast({ title: "Pengaturan platform diperbarui" });
           }}>Ya, terapkan</Button>

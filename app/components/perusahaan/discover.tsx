@@ -34,6 +34,7 @@ function FundModal({ c, onClose }: { c: Candidate | null; onClose: () => void })
   const [amount, setAmount] = useState("");
   const [state, setState] = useState<"idle" | "loading" | "success">("idle");
   const [error, setError] = useState<string | null>(null);
+  const [terms, setTerms] = useState<2 | 3>(3);
   if (!c) return <Modal open={false} onClose={onClose} title="" />;
   const value = parseRupiah(amount || maskRupiah(String(c.need)));
   const err = value > c.need ? `Melebihi kebutuhan program (${idrShort(c.need)})` : value < 10_000_000 ? "Minimal Rp 10.000.000" : undefined;
@@ -48,7 +49,7 @@ function FundModal({ c, onClose }: { c: Candidate | null; onClose: () => void })
         <Button state={state} disabled={!!err} onClick={async () => {
           if (!c) return;
           setError(null); setState("loading");
-          const res = await fundProposal({ proposalId: c.id, amount: value });
+          const res = await fundProposal({ proposalId: c.id, amount: value, terms });
           if (!res.success) { setState("idle"); setError(res.error); return; }
           setState("success");
           await new Promise((r) => setTimeout(r, 400));
@@ -62,7 +63,7 @@ function FundModal({ c, onClose }: { c: Candidate | null; onClose: () => void })
         <Field label="Nominal pendanaan" error={err} hint={`Kebutuhan program ${idr(c.need)}`}>
           {(a) => <RupiahInput {...a} value={amount || maskRupiah(String(c.need))} onChange={setAmount} error={err} />}
         </Field>
-        <Field label="Skema pencairan">{(a) => <Select {...a} defaultValue="3"><option value="2">2 termin (60/40)</option><option value="3">3 termin (40/35/25)</option></Select>}</Field>
+        <Field label="Skema pencairan">{(a) => <Select {...a} value={String(terms)} onChange={(e) => setTerms(e.target.value === "2" ? 2 : 3)}><option value="2">2 termin (60/40)</option><option value="3">3 termin (40/35/25)</option></Select>}</Field>
         {error && <p role="alert" className="rounded-2xl border border-bad/30 bg-bad-soft p-3 text-sm font-semibold text-bad">{error}</p>}
         <p className="rounded-2xl bg-tint p-3 text-sm text-deep-2">Dana disimpan di escrow dan baru cair per <Term tip={TERMIN_TIP}>termin</Term> setelah verifikator memeriksa lapangan.</p>
       </div>

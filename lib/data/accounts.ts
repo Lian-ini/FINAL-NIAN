@@ -12,9 +12,9 @@ export const ROLE_LABEL: Record<Role, PlatformRole> = { SUPER_ADMIN: "Super Admi
 async function companyForOrg(orgId: string, userName: string): Promise<Company> {
   "use cache";
   cacheTag(DATA_TAG);
-  const org = await prisma.organization.findUnique({ where: { id: orgId }, select: { name: true, mandates: { where: { status: "ACTIVE" }, select: { maxBudget: true } } } });
+  const org = await prisma.organization.findUnique({ where: { id: orgId }, select: { name: true, csrBudget: true, mandates: { where: { status: "ACTIVE" }, select: { maxBudget: true } } } });
   const name = org?.name ?? "Perusahaan Anda";
-  return { id: orgId, name, short: name.replace(/^PT\s+/, ""), user: userName, role: "Tim CSR & Keberlanjutan", budget: org?.mandates.reduce((a, m) => a + decimal(m.maxBudget), 0) || 0 };
+  return { id: orgId, name, short: name.replace(/^PT\s+/, ""), user: userName, role: "Tim CSR & Keberlanjutan", budget: org?.csrBudget ? decimal(org.csrBudget) : org?.mandates.reduce((a, m) => a + decimal(m.maxBudget), 0) || 0 };
 }
 
 export async function getCompany(): Promise<Company> {
@@ -58,7 +58,7 @@ async function teamForOrg(orgId: string): Promise<TeamMember[]> {
   "use cache";
   cacheTag(DATA_TAG);
   const users = await prisma.user.findMany({ where: { organizationId: orgId }, orderBy: { createdAt: "asc" } });
-  return users.map((u, i) => ({ id: u.id, name: u.name, email: u.email, role: i === 0 ? "Admin" : i < 3 ? "Approver" : "Viewer", status: u.isActive ? "aktif" : "diundang" }));
+  return users.map((u, i): TeamMember & { active: boolean } => ({ id: u.id, name: u.name, email: u.email, role: (u.teamRole as TeamMember["role"] | null) ?? (i === 0 ? "Admin" : i < 3 ? "Approver" : "Viewer"), status: "aktif", active: u.isActive })).filter((m) => m.active);
 }
 
 /** Anggota tim organisasi aktif (atau organisasi tertentu). */
@@ -115,4 +115,11 @@ export async function listAuditLog(): Promise<AuditEntry[]> {
   cacheTag(DATA_TAG);
   const rows = await prisma.auditLog.findMany({ include: auditInclude, orderBy: { createdAt: "desc" }, take: 200 });
   return rows.map(toAudit);
+}
+
+export async function getCompanyPreferences(orgId: string): Promise<{ focus: string[]; notifications: Record<string, boolean> }> {
+  "use cache";
+  cacheTag(DATA_TAG);
+  const org = await prisma.organization.findUnique({ where: { id: orgId }, select: { focusSectors: true, notificationPrefs: true } });
+  return { focus: org?.focusSectors ?? [], notifications: (org?.notificationPrefs as Record<string, boolean> | null) ?? {} };
 }

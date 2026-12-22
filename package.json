@@ -1,47 +1,48 @@
 {
-    "name": "jaga-lestari",
-    "version": "0.1.0",
-    "private": true,
+  "name": "jaga-lestari",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint",
+    "typecheck": "tsc --noEmit",
+    "db:generate": "prisma generate",
+    "db:migrate": "prisma migrate dev",
+    "db:seed": "tsx prisma/seed.ts",
     "postinstall": "prisma generate",
-    "scripts": {
-        "dev": "next dev",
-        "build": "next build",
-        "start": "next start",
-        "lint": "eslint",
-        "typecheck": "tsc --noEmit",
-        "db:generate": "prisma generate",
-        "db:migrate": "prisma migrate dev",
-        "db:seed": "tsx prisma/seed.ts"
-    },
-    "dependencies": {
-        "@prisma/client": "^6.19.3",
-        "@turf/turf": "^7.5.1",
-        "bcryptjs": "^3.0.3",
-        "exifr": "^7.1.3",
-        "lucide-react": "^1.88.0",
-        "maplibre-gl": "^6.22.0",
-        "motion": "^12.43.0",
-        "next": "16.4.6",
-        "next-auth": "^5.0.0-beta.32",
-        "react": "19.3.0",
-        "react-dom": "19.3.0",
-        "recharts": "^3.11.3",
-        "sharp": "^0.35.6",
-        "zod": "^4.6.7"
-    },
-    "devDependencies": {
-        "@tailwindcss/turbopack": "4.3.3",
-        "@types/node": "^20",
-        "@types/react": "^19",
-        "@types/react-dom": "^19",
-        "eslint": "^9",
-        "eslint-config-next": "16.4.6",
-        "prisma": "^6.19.3",
-        "tailwindcss": "4.3.3",
-        "tsx": "^4.23.16",
-        "typescript": "^5"
-    },
-    "prisma": {
-        "seed": "tsx prisma/seed.ts"
-    }
+    "vercel-build": "prisma generate && prisma migrate deploy && next build"
+  },
+  "dependencies": {
+    "@prisma/client": "^6.19.3",
+    "@turf/turf": "^7.5.1",
+    "bcryptjs": "^3.0.3",
+    "exifr": "^7.1.3",
+    "lucide-react": "^1.88.0",
+    "maplibre-gl": "^6.22.0",
+    "motion": "^12.43.0",
+    "next": "16.4.6",
+    "next-auth": "^5.0.0-beta.32",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "recharts": "^3.11.3",
+    "sharp": "^0.35.6",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@tailwindcss/turbopack": "4.3.3",
+    "@types/node": "^20",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "eslint": "^9",
+    "eslint-config-next": "16.4.6",
+    "prisma": "^6.19.3",
+    "tailwindcss": "4.3.3",
+    "tsx": "^4.23.16",
+    "typescript": "^5"
+  },
+  "prisma": {
+    "seed": "tsx prisma/seed.ts"
+  }
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { requestDocuments } from "@/actions/workspace";
 import { useMemo, useState } from "react";
 import { setOrganizationStatus } from "@/actions/admin";
 import { Ban, Building2, CheckCircle2, FileText, RotateCcw, Users } from "lucide-react";
@@ -77,7 +78,7 @@ export function Organizations({ organizations }: { organizations: Org[] }) {
                     {o.status === "menunggu" && <Button size="sm" onClick={() => void approve(o)}><CheckCircle2 className="size-4" aria-hidden /> Setujui</Button>}
                     {o.status === "aktif" && <Button size="sm" variant="outline" onClick={() => { setSuspend(o); setReason(""); }}><Ban className="size-4" aria-hidden /> Tangguhkan</Button>}
                     {o.status === "ditangguhkan" && <Button size="sm" variant="outline" onClick={async () => { if (await save(o.id, "aktif")) toast({ title: `${o.name} diaktifkan kembali` }); }}><RotateCcw className="size-4" aria-hidden /> Aktifkan kembali</Button>}
-                    {o.status === "menunggu" && <Button size="sm" variant="ghost" onClick={() => toast({ tone: "info", title: "Permintaan kelengkapan terkirim", body: `${o.contact} menerima email & WhatsApp.` })}>Minta kelengkapan</Button>}
+                    {o.status === "menunggu" && <Button size="sm" variant="ghost" onClick={async () => { const res = await requestDocuments(o.id); toast(res.success ? { tone: "info", title: "Permintaan kelengkapan dicatat", body: `Muncul di notifikasi ${o.name}.` } : { tone: "info", title: "Gagal mengirim", body: res.error }); }}>Minta kelengkapan</Button>}
                   </div>
                 </div>
               </li>
@@ -106,7 +107,7 @@ export function Organizations({ organizations }: { organizations: Org[] }) {
         <label className="grid gap-2">
           <span className="text-sm font-semibold text-deep">Alasan (wajib, minimal 10 huruf)</span>
           <Textarea rows={3} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Contoh: laporan berulang tidak sesuai hasil hitung lapangan" />
-          <span className="text-xs text-mute">Alasan dikirim ke penanggung jawab organisasi.</span>
+          <span className="text-xs text-mute">Alasan dicatat di Log Audit.</span>
         </label>
       </Modal>
     </>

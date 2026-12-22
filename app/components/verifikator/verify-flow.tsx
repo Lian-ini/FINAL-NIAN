@@ -6,10 +6,11 @@ import { useRouter } from "next/navigation";
 import { verifyFieldUpdate } from "@/actions/platform";
 import { AnimatePresence, motion } from "motion/react";
 import { AlertTriangle, ArrowLeft, ArrowRight, BadgeCheck, CheckCircle2, CloudOff, Crosshair, Eraser, MapPin, RotateCcw, Send, Wrench, XCircle } from "lucide-react";
-import { CHECKIN_RADIUS_M as RADIUS, MAX_COUNT_GAP_PERCENT, countGapPercent } from "@/lib/domain/rules";
+import { countGapPercent } from "@/lib/domain/rules";
+import type { PlatformRules } from "@/lib/settings";
 import type { TaskView } from "@/lib/domain/types";
 import { distanceMeters } from "@/lib/format";
-import { Button } from "../ui/button";
+import { Button, ButtonLink } from "../ui/button";
 import { NumberStepper, Textarea, inputClass } from "../ui/inputs";
 import { Modal } from "../ui/overlay";
 import { PhotoUpload, type UploadedPhoto } from "../ui/photo-upload";
@@ -72,11 +73,12 @@ function SignaturePad({ value, onChange }: { value: string | null; onChange: (v:
   );
 }
 
-type Props = { task: TaskView; verifier: string; nextTaskId?: string };
+type Props = { rules: PlatformRules; task: TaskView; verifier: string; nextTaskId?: string };
 
-export function VerifyFlow({ task, verifier, nextTaskId }: Props) {
+export function VerifyFlow({ rules, task, verifier, nextTaskId }: Props) {
   const p = task.program;
   const site: [number, number] = [p.lat, p.lng];
+  const RADIUS = rules.radius;
   const online = useOnline();
   const router = useRouter();
   const [sendError, setSendError] = useState<string | null>(null);
@@ -110,7 +112,7 @@ export function VerifyFlow({ task, verifier, nextTaskId }: Props) {
   const dist = d.me ? distanceMeters(d.me, site) : null;
   const inside = dist !== null && dist <= RADIUS;
   const gap = Math.round(countGapPercent(task.reportedCount, d.counted));
-  const flagged = d.counted > 0 && gap > MAX_COUNT_GAP_PERCENT;
+  const flagged = d.counted > 0 && gap > rules.gap;
   const needReason = d.result === "perlu-perbaikan" || d.result === "ditolak";
   const photoSlotsDone = ANGLES.every((a) => photos.some((ph) => ph.slot === a && ph.progress >= 100));
 
@@ -119,7 +121,7 @@ export function VerifyFlow({ task, verifier, nextTaskId }: Props) {
     task.checklist.every((c) => d.answers[c]),
     photoSlotsDone,
     d.counted > 0,
-    !!d.signature && d.leader.trim().length >= 3,
+    (!rules.signature || !!d.signature) && d.leader.trim().length >= 3,
     !!d.result && (!needReason || d.reason.trim().length >= 10),
     true,
   ][d.step];
@@ -141,23 +143,34 @@ export function VerifyFlow({ task, verifier, nextTaskId }: Props) {
   const submit = async () => {
     setSendError(null);
     setSendState("loading");
+    const payload = {
+      id: task.id,
+      status: d.result === "terverifikasi" ? "VERIFIED" as const : "REJECTED" as const,
+      note: [d.reason, d.notes].filter(Boolean).join(" · ") || undefined,
+      counted: d.counted,
+    };
     if (!navigator.onLine) {
-      enqueue({ kind: "verifikasi", title: `${p.community} · ${task.title}` });
+      enqueue({ kind: "verifikasi", title: `${p.community} · ${task.title}`, payload });
       setDone("queued"); setSendState("success");
       try { localStorage.removeItem(key); } catch { /* abaikan */ }
       return;
     }
-    const res = await verifyFieldUpdate({
-      id: task.id,
-      status: d.result === "terverifikasi" ? "VERIFIED" : "REJECTED",
-      note: [d.reason, d.notes].filter(Boolean).join(" · ") || undefined,
-      counted: d.counted,
-    });
+    const res = await verifyFieldUpdate(payload);
     if (!res.success) { setSendState("idle"); setSendError(res.error); return; }
     setDone("sent"); setSendState("success"); router.refresh();
     try { localStorage.removeItem(key); } catch { /* abaikan */ }
   };
 
+
+  if (task.reviewed && !done) {
+    return (
+      <div className="grid justify-items-center gap-4 py-10 text-center">
+        <SproutMark size={96} />
+        <h1 className="font-display text-2xl font-bold text-deep">Tugas ini sudah diperiksa</h1>
+        <ButtonLink href="/verifikator/riwayat">Lihat riwayat</ButtonLink>
+      </div>
+    );
+  }
 
   if (done) {
     return (
@@ -252,7 +265,7 @@ export function VerifyFlow({ task, verifier, nextTaskId }: Props) {
                     <div><p className="text-xs text-deep-2">Selisih</p><p className={`num font-display text-xl font-bold ${flagged ? "text-bad" : "text-leaf"}`}>{gap}%</p></div>
                   </div>
                   <p className={`mt-3 flex items-start gap-2 text-sm font-semibold ${flagged ? "text-bad" : "text-leaf-dark"}`}>
-                    {flagged ? <><AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden /> Selisih lebih dari 10%. Ditandai otomatis untuk ditinjau.</> : <><BadgeCheck className="mt-0.5 size-4 shrink-0" aria-hidden /> Selisih dalam batas wajar (≤10%).</>}
+                    {flagged ? <><AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden /> Selisih lebih dari {rules.gap}%. Ditandai otomatis untuk ditinjau.</> : <><BadgeCheck className="mt-0.5 size-4 shrink-0" aria-hidden /> Selisih dalam batas wajar (≤{rules.gap}%).</>}
                   </p>
                 </motion.div>
               )}

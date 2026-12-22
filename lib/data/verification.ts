@@ -90,9 +90,10 @@ export async function getTask(id: string, verifierId?: string): Promise<TaskView
     resolved = viewer?.role === "FIELD_VERIFIER" ? viewer.userId : undefined;
   }
   const row = await prisma.fieldUpdate.findUnique({ where: { id }, include: taskInclude });
-  if (!row || row.verifierStatus !== "PENDING") return null;
+  // Tugas yang sudah diperiksa tetap dikembalikan: halaman dimuat ulang tepat setelah hasil dikirim.
+  if (!row) return null;
   const from = row.assignedToId ? (await profileFor(row.assignedToId)).location : resolved ? (await profileFor(resolved)).location : DEFAULT_BASE;
-  return toTask(row, from);
+  return { ...toTask(row, from), reviewed: row.verifierStatus !== "PENDING" };
 }
 
 /** ID tugas tertunda untuk generateStaticParams. */
