@@ -58,7 +58,7 @@ const pairs: [string, string][] = [
   ["Hak cipta dilindungi.", "All rights reserved."],
   ["Membangun ekosistem dampak iklim yang lebih terhubung dan akuntabel.", "Building a more connected and accountable climate impact ecosystem."],
   ["Menghubungkan aksi iklim dengan pendanaan yang layak diterimanya.", "Connecting climate action with the funding it deserves."],
-  ["Dari inisiatif lingkungan akar rumput hingga program CSR perusahaan, EcoGrant AI membuat pendanaan iklim lebih mudah diakses, transparan, dan terukur.", "From grassroots environmental initiatives to corporate CSR programs, EcoGrant AI makes climate funding more accessible, transparent, and measurable."],
+  ["Dari inisiatif lingkungan akar rumput hingga program CSR perusahaan, Jaga Lestari membuat pendanaan iklim lebih mudah diakses, transparan, dan terukur.", "From grassroots environmental initiatives to corporate CSR programs, Jaga Lestari makes climate funding more accessible, transparent, and measurable."],
   ["Jelajahi Proyek Lingkungan", "Explore Environmental Projects"],
   ["Jadi Mitra Kami", "Partner With Us"],
   ["Memberdayakan komunitas lokal. Mendorong dampak perusahaan.", "Empowering local communities. Enabling corporate impact."],
@@ -84,7 +84,7 @@ const pairs: [string, string][] = [
   ["Untuk perusahaan", "For corporations"],
   ["Niatnya nyata. Verifikasinya menantang.", "The intent is real. Verification is hard."],
   ["Perusahaan ingin menciptakan dampak lingkungan yang berarti, tetapi menemukan proyek tepercaya dan memverifikasi hasilnya masih menjadi tantangan.", "Companies want meaningful environmental impact, but identifying credible projects and verifying their outcomes remains challenging."],
-  ["EcoGrant AI menghubungkan kedua pihak melalui satu ekosistem yang transparan.", "EcoGrant AI connects both sides through one transparent ecosystem."],
+  ["Jaga Lestari menghubungkan kedua pihak melalui satu ekosistem yang transparan.", "Jaga Lestari connects both sides through one transparent ecosystem."],
   ["Cara kerja", "How it works"],
   ["Dari inisiatif lokal menuju dampak terukur.", "From local initiatives to measurable impact."],
   ["Jalur yang lebih jelas dari gagasan awal komunitas hingga aksi lingkungan yang dapat dipertanggungjawabkan.", "A clearer pathway from a community's first idea to accountable environmental action."],
@@ -114,7 +114,7 @@ const pairs: [string, string][] = [
   ["Temukan inisiatif lingkungan tepercaya, terhubung dengan komunitas lokal, dan pantau kemajuan investasi keberlanjutan Anda.", "Discover credible environmental initiatives, connect with local communities, and monitor the progress of your sustainability investments."],
   ["Jadi Mitra Perusahaan", "Become a Corporate Partner"],
   ["Komunitas Anda dapat menciptakan dampak lebih besar.", "Your community can create a bigger impact."],
-  ["Anda membawa inisiatifnya. EcoGrant AI membantu menemukan peluangnya.", "You bring the initiative. EcoGrant AI helps you find the opportunity."],
+  ["Anda membawa inisiatifnya. Jaga Lestari membantu menemukan peluangnya.", "You bring the initiative. Jaga Lestari helps you find the opportunity."],
   ["Daftarkan Komunitas Anda", "Register Your Community"],
   ["Transparansi sejak awal", "Transparency by design"],
   ["Kepercayaan bukan sekadar klaim. Kepercayaan dibuktikan.", "Trust is not claimed. It is demonstrated."],
@@ -202,18 +202,45 @@ function nextState(current: string, saved: Saved | undefined, language: Language
   return { original, shown: translate(original, language) };
 }
 
+// Elemen hasil SSR yang belum di-hydrate React (mis. isi <Suspense> yang baru di-stream)
+// belum punya properti internal "__reactFiber$". Teks di dalamnya tidak boleh diubah dulu,
+// karena React akan membandingkannya dengan teks dari server dan memicu hydration mismatch.
+const hydratedElements = new WeakSet<Element>();
+
+function isHydrated(element: Element | null) {
+  if (!element) return false;
+  if (hydratedElements.has(element)) return true;
+  const hydrated = Object.keys(element).some((key) => key.startsWith("__reactFiber$"));
+  if (hydrated) hydratedElements.add(element);
+  return hydrated;
+}
+
+// Mengembalikan true jika masih ada teks yang menunggu hydration
 function translatePage(language: Language) {
+  let pending = false;
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   let node: Node | null;
   while ((node = walker.nextNode())) {
     if (node.parentElement?.closest("script, style, textarea")) continue;
     const current = node.textContent ?? "";
     const state = nextState(current, savedTexts.get(node), language);
+    if (state.shown === current) {
+      savedTexts.set(node, state);
+      continue;
+    }
+    if (!isHydrated(node.parentElement)) {
+      pending = true;
+      continue;
+    }
     savedTexts.set(node, state);
-    if (state.shown !== current) node.textContent = state.shown;
+    node.textContent = state.shown;
   }
 
   document.querySelectorAll("[placeholder], [aria-label]").forEach((element) => {
+    if (!isHydrated(element)) {
+      pending = true;
+      return;
+    }
     const saved = savedAttributes.get(element) ?? {};
     for (const name of ["placeholder", "aria-label"]) {
       const current = element.getAttribute(name);
@@ -223,11 +250,12 @@ function translatePage(language: Language) {
     }
     savedAttributes.set(element, saved);
   });
+  return pending;
 }
 
 // Pilihan bahasa dipakai bersama oleh semua tombol (desktop dan seluler)
-const STORAGE_KEY = "ecogrant-language";
-const CHANGE_EVENT = "ecogrant-language-change";
+const STORAGE_KEY = "jaga-lestari-language";
+const CHANGE_EVENT = "jaga-lestari-language-change";
 
 function subscribe(onChange: () => void) {
   window.addEventListener(CHANGE_EVENT, onChange);
@@ -256,8 +284,21 @@ export default function LanguageSwitcher() {
 
   useEffect(() => {
     document.documentElement.lang = language;
-    translatePage(language);
-    const observer = new MutationObserver(() => translatePage(language));
+    // Hydration tidak mengubah DOM, jadi MutationObserver tidak terpicu saat bagian
+    // yang tertunda selesai di-hydrate. Coba lagi sebentar sampai semuanya siap.
+    let retry: number | undefined;
+    let attempts = 0;
+    const run = () => {
+      window.clearTimeout(retry);
+      if (translatePage(language) && attempts++ < 100) {
+        retry = window.setTimeout(run, 100);
+      }
+    };
+    run();
+    const observer = new MutationObserver(() => {
+      attempts = 0;
+      run();
+    });
     observer.observe(document.body, {
       subtree: true,
       childList: true,
@@ -265,12 +306,15 @@ export default function LanguageSwitcher() {
       attributes: true,
       attributeFilter: ["placeholder", "aria-label"],
     });
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+      window.clearTimeout(retry);
+    };
   }, [language]);
 
   return (
     <div
-      className="flex items-center gap-1 rounded-full border border-[#123d32]/12 bg-white/80 p-1 text-[11px] font-bold"
+      className="flex items-center gap-1 rounded-full border border-line bg-surface/80 p-1 text-[11px] font-bold"
       aria-label="Choose language"
     >
       {(["id", "en"] as const).map((code) => (
@@ -279,7 +323,7 @@ export default function LanguageSwitcher() {
           type="button"
           onClick={() => chooseLanguage(code)}
           aria-pressed={language === code}
-          className={`rounded-full px-2.5 py-1.5 ${language === code ? "bg-[#123d32] text-white" : "text-[#506058]"}`}
+          className={`rounded-full px-2.5 py-1.5 ${language === code ? "bg-leaf text-white" : "text-ink-2"}`}
         >
           {code.toUpperCase()}
         </button>

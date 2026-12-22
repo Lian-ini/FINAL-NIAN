@@ -3,8 +3,12 @@ generator client {
 }
 
 datasource db {
-  provider = "postgresql"
-  url      = env("DATABASE_URL")
+  provider  = "postgresql"
+  // Supabase: DATABASE_URL = pooled connection (port 6543, ?pgbouncer=true)
+  // DIRECT_URL = direct session connection (port 5432) used for migrations.
+  // Local development: set both to the same local URL.
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
 }
 
 enum Role {
@@ -48,6 +52,8 @@ REFORESTATION
 RENEWABLE_ENERGY
 WASTE_CIRCULAR
 WATER_CONSERVATION
+OCEAN_CONSERVATION
+REGENERATIVE_AGRICULTURE
 }
 enum MandateStatus {
 ACTIVE
@@ -106,6 +112,7 @@ model User {
   name String
   role Role @default(COMMUNITY_ADMIN)
   organizationId String
+  isActive Boolean @default(true)
   createdAt DateTime @default(now())
   organization Organization @relation(fields: [organizationId], references: [id])
   messages DealMessage[]
@@ -126,6 +133,10 @@ model Organization {
   bankAccountNumber String?
   bankName String?
   isActive Boolean @default(true)
+  /// Penanggung jawab, kontak, dan jumlah anggota (ditampilkan di dashboard).
+  contactName String @default("")
+  phone String @default("")
+  memberCount Int @default(0)
   createdAt DateTime @default(now())
   users User[]
   documents VerificationDocument[]
@@ -191,6 +202,15 @@ model Proposal {
   climateCategory ClimateCategory
   sdgTargets String[]
   status ProposalStatus @default(DRAFT)
+  location String @default("")
+  /// Lokasi titik program (dipilih di peta saat mengajukan proposal).
+  village String @default("")
+  regency String @default("")
+  province String @default("")
+  latitude Float?
+  longitude Float?
+  beneficiaries Int @default(0)
+  coverImage String @default("/images/mangrove-project.jpg")
   totalBudget Decimal @db.Decimal(18, 2)
   fundedAmount Decimal @default(0) @db.Decimal(18, 2)
   estimatedCo2Ton Float
@@ -232,6 +252,7 @@ model ProposalMilestone {
   amount Decimal @db.Decimal(18, 2)
   deliverables String
   status MilestoneStatus @default(LOCKED)
+  releasedAt DateTime?
   proposal Proposal @relation(fields: [proposalId], references: [id], onDelete: Cascade)
   disbursements DisbursementRequest[]
   @@unique([proposalId, sequenceNumber])
@@ -325,6 +346,19 @@ model FieldUpdate {
   distanceFromSiteMeters Float
   perceptualHash String
   verifierStatus FieldVerificationStatus @default(PENDING)
+  /// Detail laporan kegiatan dari komunitas.
+  activityType String @default("Penanaman")
+  title String @default("")
+  count Int @default(0)
+  unit String @default("")
+  reportedBy String @default("")
+  extraMedia String[] @default([])
+  /// Penugasan & hasil pemeriksaan verifikator.
+  assignedToId String?
+  verifiedBy String?
+  verifiedAt DateTime?
+  note String?
+  createdAt DateTime @default(now())
   proposal Proposal @relation(fields: [proposalId], references: [id], onDelete: Cascade)
   @@unique([perceptualHash])
 }

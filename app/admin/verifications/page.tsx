@@ -1,13 +1,28 @@
-import Link from "next/link";
+import { Suspense } from "react";
+import { connection } from "next/server";
+import { PageHeader } from "@/app/components/shell/page-header";
+import { SkeletonTable } from "@/app/components/ui/states";
+import { redirect } from "next/navigation";
 import { requireRole } from "@/lib/rbac";
 import { Role } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { VerificationQueue } from "./queue";
+import { AdminOpsPanel } from "./ops-panel";
 
 export const instant = false;
 
-export default async function VerificationPage() {
-  const actor = await requireRole([Role.SUPER_ADMIN]);
-  const documents = await prisma.verificationDocument.findMany({ where: { status: "PENDING" }, include: { organization: true }, orderBy: { createdAt: "asc" } });
-  return <main className="min-h-screen bg-[#f7f8f2] px-5 py-8"><div className="mx-auto max-w-5xl"><Link href="/dashboard" className="text-sm font-bold text-[#21845a]">← Dashboard</Link><p className="mt-6 text-xs font-extrabold uppercase tracking-widest text-[#21845a]">Admin</p><h1 className="mt-2 text-3xl font-bold text-[#123d32]">Verifikasi KYB/KYC</h1><p className="mt-2 text-sm text-[#718077]">{documents.length} dokumen menunggu pemeriksaan.</p><VerificationQueue initialDocuments={documents.map((doc) => ({ id: doc.id, organization: doc.organization.name, type: doc.docType, url: `/api/verification-documents/${doc.id}`, organizationId: doc.organizationId }))} reviewerId={actor.id}/></div></main>;
+export default function VerificationPage() {
+  return <Suspense fallback={<SkeletonTable rows={6} />}><VerificationInner /></Suspense>;
+}
+
+async function VerificationInner() {
+  await connection();
+  const actor = await requireRole([Role.SUPER_ADMIN]).catch(() => null);
+  if (!actor) redirect("/login");
+  const [documents, organizations, ledger] = await Promise.all([
+    prisma.verificationDocument.findMany({ where: { status: "PENDING" }, include: { organization: true }, orderBy: { createdAt: "asc" } }),
+    prisma.organization.findMany({ orderBy: { createdAt: "asc" }, select: { id: true, name: true, slug: true, type: true, verificationTier: true, isActive: true } }),
+    prisma.escrowLedger.findMany({ orderBy: { createdAt: "desc" }, take: 12, include: { proposal: { select: { title: true } } } }),
+  ]);
+  return <><PageHeader crumbs={[["Ringkasan", "/admin"], ["Dokumen Legal"]]} title="Dokumen Legal (KYB/KYC)" description={`${documents.length} dokumen menunggu pemeriksaan. Data di halaman ini berasal dari database.`} /><VerificationQueue initialDocuments={documents.map((doc) => ({ id: doc.id, organization: doc.organization.name, type: doc.docType, url: `/api/verification-documents/${doc.id}`, organizationId: doc.organizationId }))} reviewerId={actor.id}/><AdminOpsPanel organizations={organizations.map((org)=>({id:org.id,name:org.name,slug:org.slug,type:org.type,tier:org.verificationTier,isActive:org.isActive}))} ledger={ledger.map((entry)=>({id:entry.id,type:entry.entryType,amount:entry.amount.toString(),referenceCode:entry.referenceCode,notes:entry.notes,proposalTitle:entry.proposal.title,createdAt:entry.createdAt.toISOString()}))}/></>;
 }

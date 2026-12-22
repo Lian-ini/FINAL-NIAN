@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import AuthForm from "../components/auth-form";
 
 export const metadata: Metadata = {
-  title: "Buat Akun | EcoGrant AI",
-  description: "Buat akun EcoGrant AI dan kembangkan dampak proyek lingkunganmu.",
+  title: "Buat Akun | Jaga Lestari",
+  description: "Buat akun Jaga Lestari dan kembangkan dampak proyek lingkunganmu.",
 };
 
 export default function RegisterPage() {

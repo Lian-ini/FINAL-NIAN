@@ -1,18 +1,204 @@
 @import "tailwindcss";
 @import "maplibre-gl/dist/maplibre-gl.css";
 
-:root {
-  --background: #f7f8f2;
-  --foreground: #18241f;
+/* ── Design tokens (SATU sumber): tema terang putih & hijau ──────────────
+   Token lama (canvas, surface, ink, neon, …) dipertahankan sebagai alias supaya
+   halaman lama otomatis ikut tema baru tanpa ditulis ulang. */
+@theme {
+  /* Palet inti */
+  --color-leaf: #16a34a;        /* hijau utama: CTA, status aktif, angka kunci */
+  --color-leaf-dark: #15803d;   /* hover & teks hijau kecil (kontras AA) */
+  --color-deep: #0f3d2e;        /* judul & teks utama */
+  --color-deep-2: #3f5a4f;      /* teks sekunder */
+  --color-mute: #5d7268;        /* teks keterangan (AA di atas putih) */
+  --color-mint: #dcfce7;        /* chip, badge, highlight */
+  --color-tint: #f3faf5;        /* latar section */
+  --color-edge: #e5efe8;        /* border */
+
+  /* Status */
+  --color-ok: #16a34a;
+  --color-ok-soft: #dcfce7;
+  --color-warn: #f59e0b;
+  --color-warn-ink: #b45309;    /* teks amber yang lolos AA */
+  --color-warn-soft: #fef3c7;
+  --color-bad: #dc2626;
+  --color-bad-soft: #fee2e2;
+  --color-info: #0ea5e9;
+  --color-info-ink: #0369a1;
+  --color-info-soft: #e0f2fe;
+  --color-draft: #94a3b8;
+  --color-draft-ink: #475569;
+  --color-draft-soft: #f1f5f9;
+
+  /* Alias untuk komponen lama */
+  --color-canvas: #ffffff;
+  --color-surface: #ffffff;
+  --color-surface-2: #f3faf5;
+  --color-forest: #f3faf5;
+  --color-line: #e5efe8;
+  --color-ink: #0f3d2e;
+  --color-ink-2: #3f5a4f;
+  --color-muted: #5d7268;
+  --color-neon: #16a34a;
+  --color-neon-hi: #15803d;
+  --color-lime: #15803d;
+  --color-on-accent: #ffffff;
+
+  /* Tipografi: variabel font dipasang di <html> oleh app/layout.tsx */
+  --font-display: var(--font-grotesk), ui-sans-serif, system-ui, sans-serif;
+  --font-body: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+
+  /* Bayangan bernuansa hijau */
+  --shadow-card: 0 1px 2px rgb(22 163 74 / .05), 0 18px 40px -24px rgb(15 61 46 / .22);
+  --shadow-float: 0 2px 8px rgb(22 163 74 / .08), 0 24px 50px -20px rgb(15 61 46 / .3);
+  --shadow-cta: 0 10px 24px -12px rgb(22 163 74 / .65);
+  --shadow-glow: 0 1px 2px rgb(22 163 74 / .06), 0 12px 32px -18px rgb(22 163 74 / .45);
+  --shadow-panel: 0 1px 2px rgb(15 61 46 / .04), 0 16px 36px -24px rgb(15 61 46 / .2);
+
+  --animate-shimmer: shimmer 1.4s linear infinite;
 }
+
+:root { color-scheme: light; }
 
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; scroll-padding-top: 88px; }
-body { margin: 0; background: var(--background); color: var(--foreground); }
+body { margin: 0; background: #fff; color: var(--color-deep); font-variant-numeric: normal; }
 a, button { -webkit-tap-highlight-color: transparent; }
-::selection { background: #b9db79; color: #123d32; }
+::selection { background: var(--color-mint); color: var(--color-deep); }
+input::placeholder, textarea::placeholder { color: var(--color-mute); opacity: .8; }
+
+/* Scrollbar tipis */
+* { scrollbar-width: thin; scrollbar-color: #cfe3d6 transparent; }
+
+/* ── Utilitas ───────────────────────────────────────────────────────── */
+@utility bg-grid {
+  background-image:
+    linear-gradient(rgb(22 163 74 / .06) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(22 163 74 / .06) 1px, transparent 1px);
+  background-size: 44px 44px;
+}
+
+@utility text-gradient {
+  background: linear-gradient(100deg, var(--color-deep) 0%, var(--color-leaf) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+@utility glass {
+  background: rgb(255 255 255 / .85);
+  backdrop-filter: blur(16px) saturate(140%);
+}
+
+/* Angka uang & statistik selalu tabular */
+@utility num { font-variant-numeric: tabular-nums; }
+
+/* Skeleton shimmer mint */
+@keyframes shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+@utility skeleton {
+  background: linear-gradient(90deg, #ecf7ef 25%, #dcfce7 50%, #ecf7ef 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.4s linear infinite;
+  border-radius: .75rem;
+}
+
+/* Kontrol MapLibre */
+.maplibregl-ctrl-group { border: 1px solid var(--color-edge); box-shadow: var(--shadow-card) !important; border-radius: 12px !important; }
+.maplibregl-ctrl-attrib a { color: var(--color-deep-2) !important; }
 
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; }
+}
+
+/* Kontrol form & fokus (utility kelas tetap bisa menimpa) */
+@layer base {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]), select, textarea {
+    background-color: #fff;
+    border-color: var(--color-edge);
+    color: var(--color-deep);
+  }
+  input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-visible, a:focus-visible, summary:focus-visible, [tabindex]:focus-visible {
+    outline: 2px solid var(--color-leaf);
+    outline-offset: 2px;
+  }
+  h1, h2, h3 { font-family: var(--font-display); }
+  input[type="file"]::file-selector-button {
+    margin-right: .75rem; border: 0; border-radius: .6rem; padding: .45rem .8rem;
+    background: var(--color-mint); color: var(--color-leaf-dark); font-weight: 700; cursor: pointer;
+  }
+}
+
+/* ── Landing page ─────────────────────────────────────────────────── */
+.landing { background: #fff; color: var(--color-deep); }
+.landing ::selection { background: var(--color-mint); color: var(--color-deep); }
+.landing a:focus-visible, .landing button:focus-visible, .landing summary:focus-visible, .landing [tabindex]:focus-visible { outline: 2px solid var(--color-leaf); outline-offset: 3px; }
+
+/* Reveal saat scroll — hanya aktif setelah JS siap, jadi konten tetap tampil tanpa JS */
+.reveal-ready [data-reveal]:not(.is-in) { opacity: 0; transform: translateY(28px); }
+.reveal-ready [data-reveal] { transition: opacity .8s cubic-bezier(.2,.7,.2,1), transform .8s cubic-bezier(.2,.7,.2,1); }
+
+/* Ticker horizontal tanpa akhir */
+@keyframes marquee { to { transform: translateX(-50%); } }
+.marquee { animation: marquee var(--marquee-speed, 38s) linear infinite; }
+.marquee-reverse { animation-direction: reverse; }
+.marquee-wrap:hover .marquee { animation-play-state: paused; }
+
+/* Alur dana */
+.flow-fill { transform-origin: left center; transform: scaleX(0); transition: transform 2.6s cubic-bezier(.45,.05,.2,1); }
+.flow-fill-v { transform-origin: center top; transform: scaleY(0); transition: transform 2.6s cubic-bezier(.45,.05,.2,1); }
+.is-in .flow-fill { transform: scaleX(1); }
+.is-in .flow-fill-v { transform: scaleY(1); }
+.flow-node { opacity: .3; transform: translateY(8px); transition: opacity .6s ease, transform .6s ease; }
+.is-in .flow-node { opacity: 1; transform: none; }
+@keyframes coin { 0% { left: 0; opacity: 0; } 8% { opacity: 1; } 92% { opacity: 1; } 100% { left: 100%; opacity: 0; } }
+.flow-coin { animation: coin 4.5s 2.8s cubic-bezier(.45,.05,.2,1) infinite; opacity: 0; }
+
+/* Chat WhatsApp: pesan muncul bergantian */
+.chat-msg { opacity: 0; transform: translateY(10px) scale(.98); transition: opacity .5s ease, transform .5s ease; }
+.is-in .chat-msg { opacity: 1; transform: none; }
+
+/* Sparkline tergambar */
+.spark { stroke-dasharray: 400; stroke-dashoffset: 400; transition: stroke-dashoffset 2s ease .3s; }
+.is-in .spark { stroke-dashoffset: 0; }
+
+@keyframes floaty { 50% { transform: translateY(-8px); } }
+.floaty { animation: floaty 6s ease-in-out infinite; }
+
+@keyframes fade-up { from { opacity: 0; transform: translateY(12px); } }
+.fade-up { animation: fade-up .5s cubic-bezier(.2,.7,.2,1); }
+
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .reveal-ready [data-reveal]:not(.is-in) { opacity: 1; transform: none; }
+  .marquee { animation: none !important; }
+  .marquee-wrap { overflow-x: auto; }
+  .flow-fill, .flow-fill-v, .flow-node, .chat-msg { opacity: 1; transform: none; }
+  .spark { stroke-dashoffset: 0; }
+  .flow-coin, .floaty, .fade-up { animation: none !important; }
+}
+
+/* ── Pin peta demo (jatuh lalu memantul), titik lokasi saya ───────────── */
+@keyframes pin-drop { 0% { transform: translateY(-24px); opacity: 0; } 60% { transform: translateY(2px); opacity: 1; } 100% { transform: translateY(0); } }
+.eg-pin { cursor: pointer; background: none; border: 0; padding: 0; filter: drop-shadow(0 4px 6px rgb(15 61 46 / .25)); }
+/* Animasi jatuh memakai `transform`, jadi pembesaran memakai properti `scale` terpisah agar tidak tertimpa. */
+.eg-pin > svg { animation: pin-drop .45s cubic-bezier(.2,.7,.2,1) var(--delay, 0ms) both; transition: scale .2s; transform-origin: bottom center; }
+.eg-pin:hover > svg, .eg-pin[data-active="true"] > svg { scale: 1.22; }
+.eg-pin[data-active="true"] { z-index: 2; }
+.eg-me { width: 18px; height: 18px; border-radius: 9999px; background: #0ea5e9; border: 3px solid #fff; box-shadow: 0 0 0 8px rgb(14 165 233 / .2); }
+@media (prefers-reduced-motion: reduce) { .eg-pin > svg { animation: none; } }
+
+/* Garis aliran dana putus-putus yang bergerak (perusahaan → program → komunitas) */
+@keyframes flowdash { to { stroke-dashoffset: -28; } }
+.flow-dash { stroke-dasharray: 10 8; animation: flowdash 1.2s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .flow-dash { animation: none; } }
+
+/* Cetak laporan ESG: hanya pratinjau laporan */
+@media print {
+  body * { visibility: hidden !important; }
+  #laporan-cetak, #laporan-cetak * { visibility: visible !important; }
+  #laporan-cetak { position: absolute; inset: 0; box-shadow: none !important; border: 0 !important; }
 }

@@ -13,7 +13,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       const parsed = z.object({ email: z.string().email(), password: z.string().min(1) }).safeParse(credentials);
       if (!parsed.success) return null;
       const user = await prisma.user.findUnique({ where: { email: parsed.data.email }, include: { organization: true } });
-      if (!user || !user.organization.isActive || !(await compare(parsed.data.password, user.passwordHash))) return null;
+      if (!user || !user.isActive || !user.organization.isActive || !(await compare(parsed.data.password, user.passwordHash))) return null;
       return { id: user.id, name: user.name, email: user.email, role: user.role, organizationId: user.organizationId };
     },
   })],

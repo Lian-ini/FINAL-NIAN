@@ -1,28 +1,32 @@
 import type { Metadata } from "next";
-import { Plus_Jakarta_Sans } from "next/font/google";
+import { Inter, Space_Grotesk } from "next/font/google";
 import "./globals.css";
+import { Providers } from "./components/ui/providers";
 
-const jakarta = Plus_Jakarta_Sans({ subsets: ["latin"] });
+// Font dipasang sebagai variabel CSS di <html> supaya token --font-display / --font-body di globals.css
+// berlaku di seluruh aplikasi (landing, auth, dan semua dashboard).
+const grotesk = Space_Grotesk({ subsets: ["latin"], variable: "--font-grotesk", display: "swap" });
+const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://ecogrant.ai"),
-  title: "EcoGrant AI — Climate Impact Funding Platform",
-  description: "Connecting grassroots environmental initiatives with corporate CSR funding through AI-powered assessment, matching, and transparent impact monitoring.",
-  keywords: ["climate funding", "CSR Indonesia", "environmental projects", "climate technology", "EcoGrant AI"],
+  metadataBase: new URL("https://jagalestari.id"),
+  title: "Jaga Lestari — Pendanaan iklim yang transparan dan terukur",
+  description: "Menghubungkan inisiatif lingkungan akar rumput dengan pendanaan CSR melalui pencocokan AI, verifikasi lapangan, dan pelaporan dampak yang transparan.",
+  keywords: ["pendanaan iklim", "CSR Indonesia", "proyek lingkungan", "mangrove", "Jaga Lestari"],
   alternates: { canonical: "/" },
   openGraph: {
-    title: "EcoGrant AI — Climate Impact Funding Platform",
-    description: "Connecting grassroots environmental initiatives with corporate CSR funding through transparent, AI-powered infrastructure.",
+    title: "Jaga Lestari — Pendanaan iklim yang transparan dan terukur",
+    description: "Dana CSR yang sampai ke kampung penanam mangrove.",
     type: "website",
-    locale: "en_ID",
+    locale: "id_ID",
   },
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
-      <body className={`${jakarta.className} min-h-screen antialiased`}>
-        {children}
+    <html lang="id" className={`${grotesk.variable} ${inter.variable}`}>
+      <body className="min-h-screen font-body text-deep antialiased">
+        <Providers>{children}</Providers>
       </body>
     </html>
   );
